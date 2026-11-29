@@ -111,7 +111,10 @@ describe('createSessionRouting', () => {
     expect(routing.choice).toBe('det-persona')
     expect(routing.label).toBe('det-persona')
     expect(routing.requestWindowMs).toBe(1500)
-    expect(await routing.policy.decide(input('peer'))).toEqual({ kind: 'decline' })
+    expect(await routing.policy.decide(input('peer'))).toEqual({
+      kind: 'decline',
+      reason: 'pause_would_benefit_user',
+    })
     expect(built).toBe(0)
   })
 

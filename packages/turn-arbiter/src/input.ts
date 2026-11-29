@@ -1,5 +1,12 @@
 import { routingContextSchema } from '@rp/routing-policy'
-import { grantIdSchema, personaIdSchema, turnIdSchema, turnRequestSchema } from '@rp/session-core'
+import {
+  grantIdSchema,
+  personaDeclineReasonSchema,
+  personaIdSchema,
+  policyFailureCauseSchema,
+  turnIdSchema,
+  turnRequestSchema,
+} from '@rp/session-core'
 import { z } from 'zod'
 import type { TurnArbiterConfig } from './config.js'
 import type { ArbiterInput } from './types.js'
@@ -61,6 +68,7 @@ const declinedSchema = z.strictObject({
   kind: z.literal('declined'),
   turnId: turnIdSchema,
   personaId: personaIdSchema,
+  reason: personaDeclineReasonSchema.optional(),
   nowMs: z.number(),
 })
 
@@ -68,7 +76,7 @@ const policyFailedSchema = z.strictObject({
   kind: z.literal('policy_failed'),
   turnId: turnIdSchema,
   personaId: personaIdSchema,
-  cause: z.enum(['timeout', 'error']),
+  cause: policyFailureCauseSchema,
   nowMs: z.number(),
 })
 

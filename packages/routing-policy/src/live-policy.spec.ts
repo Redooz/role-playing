@@ -1,4 +1,4 @@
-import type { PersonaPolicyInput } from '@rp/session-core'
+import { personaDeclineReasonSchema, type PersonaPolicyInput } from '@rp/session-core'
 import { describe, expect, it } from 'vitest'
 import { makeContext } from './fixtures.js'
 import {
@@ -7,6 +7,7 @@ import {
   DET_PERSONA_LIVE_POLICY_VERSION,
 } from './live-policy.js'
 import type { RoutingContext } from './schemas.js'
+import { routingDeclineReasonSchema } from './schemas.js'
 
 function input(
   overrides: Partial<PersonaPolicyInput<RoutingContext>> = {},
@@ -23,6 +24,11 @@ function input(
 }
 
 describe('det-persona live policy', () => {
+  it('keeps the decline vocabulary aligned with the event schema', () => {
+    expect([...routingDeclineReasonSchema.options].sort()).toEqual(
+      [...personaDeclineReasonSchema.options].sort(),
+    )
+  })
   it('pins the control-arm identity and version', () => {
     expect(DET_PERSONA_LIVE_POLICY_ID).toBe('det-persona')
     expect(DET_PERSONA_LIVE_POLICY_VERSION).toBe('m3b-det-persona-live-policy-v1')
@@ -69,7 +75,7 @@ describe('det-persona live policy', () => {
     const decision = createDetPersonaLivePolicy().decide(
       input({ personaId: 'client', context: makeContext({ lastUser: 'Thanks, noted.' }) }),
     )
-    expect(decision).toEqual({ kind: 'decline' })
+    expect(decision).toEqual({ kind: 'decline', reason: 'pause_would_benefit_user' })
   })
 
   it('interjects only when the learner directly addresses the persona', () => {
@@ -96,7 +102,7 @@ describe('det-persona live policy', () => {
           targetGrantId: 'grant-1',
         }),
       ),
-    ).toEqual({ kind: 'decline' })
+    ).toEqual({ kind: 'decline', reason: 'no_contribution' })
   })
 
   it('rejects an interjection without a target grant', () => {

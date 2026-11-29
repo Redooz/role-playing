@@ -1,4 +1,4 @@
-import type { RoutingContext } from '@rp/routing-policy'
+import type { RoutingContext, RoutingDecline } from '@rp/routing-policy'
 import type {
   PersonaPolicyDecision,
   PersonaPolicyInput,
@@ -65,10 +65,18 @@ export interface JevCentralLivePolicyOptions {
 }
 
 type CentralOutcome =
-  | { readonly kind: 'speak'; readonly personaId: string; readonly request: TurnRequest }
-  | { readonly kind: 'yield' }
+  | {
+      readonly kind: 'speak'
+      readonly personaId: string
+      readonly request: TurnRequest
+      readonly declines: readonly RoutingDecline[]
+    }
+  | { readonly kind: 'yield'; readonly declines: readonly RoutingDecline[] }
 
-const DECLINE: PersonaPolicyDecision = { kind: 'decline' }
+/** A decline carries its content-free reason when the decision supplied one. */
+function decline(reason: RoutingDecline['reason'] | undefined): PersonaPolicyDecision {
+  return reason === undefined ? { kind: 'decline' } : { kind: 'decline', reason }
+}
 
 /** One turn's central outcome, memoised so both persona calls share one batch. */
 interface TurnCache {
@@ -97,10 +105,10 @@ export function createJevCentralLivePolicy(
       // driver records `policy_failed` and the turn stays visibly incomplete.
       throw new Error(`jev-central failed on ${input.turnId}: ${result.error}`)
     }
-    const { outcome } = result.decision
+    const { outcome, declines } = result.decision
     return outcome.kind === 'speak'
-      ? { kind: 'speak', personaId: outcome.personaId, request: outcome.request }
-      : { kind: 'yield' }
+      ? { kind: 'speak', personaId: outcome.personaId, request: outcome.request, declines }
+      : { kind: 'yield', declines }
   }
 
   function outcomeFor(input: PersonaPolicyInput<RoutingContext>): Promise<CentralOutcome> {
@@ -117,8 +125,9 @@ export function createJevCentralLivePolicy(
       // Interjection has no move-contract semantics; the fallback owns it.
       if (input.action !== 'speak') return options.fallback.decide(input)
       const outcome = await outcomeFor(input)
-      if (outcome.kind === 'yield') return DECLINE
-      if (outcome.personaId !== input.personaId) return DECLINE
+      const reason = outcome.declines.find((entry) => entry.personaId === input.personaId)?.reason
+      if (outcome.kind === 'yield') return decline(reason)
+      if (outcome.personaId !== input.personaId) return decline(reason)
       return { kind: 'request', request: outcome.request }
     },
   }

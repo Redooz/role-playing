@@ -1,4 +1,11 @@
-import type { RevocationReason, SessionEventName, SessionLanguage, TurnRequest } from './events.js'
+import type {
+  PersonaDeclineReason,
+  PolicyFailureCause,
+  RevocationReason,
+  SessionEventName,
+  SessionLanguage,
+  TurnRequest,
+} from './events.js'
 import type { TextModelMessage, TextModelPort } from './model-port.js'
 
 /**
@@ -56,13 +63,15 @@ export type SessionArbiterInput<Context = unknown> =
       readonly kind: 'declined'
       readonly turnId: string
       readonly personaId: string
+      /** Content-free policy reason; absent when the policy did not report one. */
+      readonly reason?: PersonaDeclineReason
       readonly nowMs: number
     }
   | {
       readonly kind: 'policy_failed'
       readonly turnId: string
       readonly personaId: string
-      readonly cause: 'timeout' | 'error'
+      readonly cause: PolicyFailureCause
       readonly nowMs: number
     }
   | {
@@ -122,7 +131,8 @@ export interface PersonaPolicyInput<Context = unknown> {
 
 /** A persona either asks for the turn or stays silent. A failure is neither. */
 export type PersonaPolicyDecision =
-  { readonly kind: 'request'; readonly request: TurnRequest } | { readonly kind: 'decline' }
+  | { readonly kind: 'request'; readonly request: TurnRequest }
+  | { readonly kind: 'decline'; readonly reason?: PersonaDeclineReason }
 
 /** The policy port; the live control arm is deterministic and synchronous. */
 export interface PersonaTurnPolicy<Context = unknown> {

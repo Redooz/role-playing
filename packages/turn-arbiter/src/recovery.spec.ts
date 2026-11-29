@@ -101,8 +101,31 @@ describe('turn arbiter policy failures', () => {
       cause: 'error',
       nowMs: 20,
     })
-    expect(second.effects).toEqual([emitted('turn.user_yielded', { reason: 'policy_timeout' })])
+    expect(second.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
+    ])
     expect(second.state.phase).toBe('idle')
+  })
+
+  it('reports a pure deadline as cause timeout', () => {
+    const first = runArbiter(openWindow(), {
+      kind: 'policy_failed',
+      turnId: 'turn-1',
+      personaId: 'peer',
+      cause: 'timeout',
+      nowMs: 10,
+    })
+    const second = runArbiter(first.state, {
+      kind: 'policy_failed',
+      turnId: 'turn-1',
+      personaId: 'manager',
+      cause: 'timeout',
+      nowMs: 20,
+    })
+
+    expect(second.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'timeout' }),
+    ])
   })
 
   it('reports a decline plus a failure as a policy timeout, never all_declined', () => {
@@ -120,7 +143,9 @@ describe('turn arbiter policy failures', () => {
       cause: 'error',
       nowMs: 20,
     })
-    expect(failed.effects).toEqual([emitted('turn.user_yielded', { reason: 'policy_timeout' })])
+    expect(failed.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
+    ])
   })
 
   it('grants the persona that asked when another policy failed', () => {
@@ -271,7 +296,9 @@ describe('turn arbiter policy failures', () => {
       nowMs: 999,
     })
     expect(atBoundary.state.phase).toBe('idle')
-    expect(atBoundary.effects).toEqual([emitted('turn.user_yielded', { reason: 'policy_timeout' })])
+    expect(atBoundary.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
+    ])
   })
 })
 

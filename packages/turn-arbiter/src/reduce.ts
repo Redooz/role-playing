@@ -55,8 +55,12 @@ function onTick(
 
   if (state.phase === 'window_open' && input.nowMs >= state.turn.windowEndsAtMs) {
     // A window that reached its deadline with an unfinished set of responses
-    // never saw every eligible persona answer, so the yield is a timeout.
-    return decide(state, input.nowMs, config, 'policy_timeout')
+    // never saw every eligible persona answer, so the yield is a timeout. The
+    // turn keeps an earlier `error` cause if one was reported.
+    return decide(state, input.nowMs, config, {
+      reason: 'policy_timeout',
+      cause: state.turn.failureCause,
+    })
   }
 
   return unchanged(state)

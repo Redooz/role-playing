@@ -1,6 +1,6 @@
 import type { PersonaPolicyInput, PersonaTurnPolicy } from '@rp/session-core'
 import type { RoutingContext } from './schemas.js'
-import { derivePersonaDecision, deriveTurnRequest } from './derive.js'
+import { derivePersonaDecision, deriveTurnRequest, type PersonaDecision } from './derive.js'
 import {
   deterministicJudgments,
   isPersonaAddressed,
@@ -41,8 +41,12 @@ export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> 
 
       if (input.action === 'speak') {
         // Deterministic judgments are 0/1, so `derivePersonaDecision` can only
-        // return request or decline here; an unsettled result is impossible.
-        if (decision.kind !== 'request') return { kind: 'decline' }
+        // return request or decline here; the cast keeps the impossible
+        // unsettled case out of the runtime branch.
+        if (decision.kind !== 'request') {
+          const declined = decision as Extract<PersonaDecision, { kind: 'decline' }>
+          return { kind: 'decline', reason: declined.reason }
+        }
         return {
           kind: 'request',
           request: deriveTurnRequest(context, persona, judgments, utterance),
@@ -52,7 +56,9 @@ export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> 
       if (input.targetGrantId === undefined) {
         throw new Error('det-persona needs a target grant id to evaluate an interjection')
       }
-      if (!isPersonaAddressed(context, persona, utterance)) return { kind: 'decline' }
+      if (!isPersonaAddressed(context, persona, utterance)) {
+        return { kind: 'decline', reason: 'no_contribution' }
+      }
 
       const request = deriveTurnRequest(context, persona, judgments, utterance)
       return {

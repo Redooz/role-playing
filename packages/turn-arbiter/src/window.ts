@@ -1,4 +1,5 @@
 import { rankTurnRequests } from '@rp/routing-policy'
+import type { PolicyFailureCause } from '@rp/session-core'
 import type { TurnArbiterConfig } from './config.js'
 import { emit, idleAfter, unchanged } from './effects.js'
 import { grantTo } from './grant.js'
@@ -19,6 +20,9 @@ import type {
  * offline replay cannot disagree about who speaks next.
  */
 
+type NoWinner =
+  | { readonly reason: 'all_declined' }
+  | { readonly reason: 'policy_timeout'; readonly cause: PolicyFailureCause }
 function hasResponded(turn: ActiveTurn, personaId: string): boolean {
   return (
     turn.declinedBy.includes(personaId) ||
@@ -34,9 +38,13 @@ function isWindowComplete(turn: ActiveTurn): boolean {
 /**
  * Why a complete window produced no winner. A persona whose policy timed out
  * or errored never declined, so its silence must not be reported as a no.
+ *
+ * The turn keeps the worst reported cause: once any call errors, the log says
+ * `error` even if another call also timed out.
  */
-function noWinnerReason(turn: ActiveTurn): 'all_declined' | 'policy_timeout' {
-  return turn.failedBy.length > 0 ? 'policy_timeout' : 'all_declined'
+function noWinner(turn: ActiveTurn): NoWinner {
+  if (turn.failedBy.length === 0) return { reason: 'all_declined' }
+  return { reason: 'policy_timeout', cause: turn.failureCause }
 }
 
 /** Resolve the window into one grant or a learner yield. */
@@ -44,13 +52,13 @@ export function decide(
   state: ArbiterWindowState,
   nowMs: number,
   config: TurnArbiterConfig,
-  noWinner: 'all_declined' | 'policy_timeout',
+  noWinner: NoWinner,
 ): ArbiterResult {
   const winner = rankTurnRequests(state.turn.context, state.turn.requests, state.turn.seed)[0]
   if (winner === undefined) {
     return {
       state: idleAfter(state.counters),
-      effects: [emit('turn.user_yielded', { reason: noWinner })],
+      effects: [emit('turn.user_yielded', noWinner)],
     }
   }
   return grantTo(state.turn, state.counters, winner.personaId, nowMs, config, {
@@ -69,7 +77,7 @@ function closeWindowIfComplete(
   if (!isWindowComplete(turn)) {
     return { state: { ...state, turn }, effects }
   }
-  const decided = decide({ ...state, turn }, nowMs, config, noWinnerReason(turn))
+  const decided = decide({ ...state, turn }, nowMs, config, noWinner(turn))
   return { state: decided.state, effects: [...effects, ...decided.effects] }
 }
 
@@ -89,6 +97,7 @@ export function onUserCommitted(
     requests: [],
     declinedBy: [],
     failedBy: [],
+    failureCause: 'timeout',
   }
   const window: ArbiterWindowState = {
     phase: 'window_open',
@@ -138,7 +147,11 @@ export function onDeclined(
 
   const nextTurn: ActiveTurn = { ...turn, declinedBy: [...turn.declinedBy, input.personaId] }
   const effects: ArbiterEffect[] = [
-    emit('persona.declined', { turnId: turn.turnId, personaId: input.personaId }),
+    emit('persona.declined', {
+      turnId: turn.turnId,
+      personaId: input.personaId,
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+    }),
   ]
   return closeWindowIfComplete(state, nextTurn, input.nowMs, config, effects)
 }
@@ -160,6 +173,10 @@ export function onPolicyFailed(
   if (!turn.eligiblePersonaIds.includes(input.personaId)) return unchanged(state)
   if (hasResponded(turn, input.personaId)) return unchanged(state)
 
-  const nextTurn: ActiveTurn = { ...turn, failedBy: [...turn.failedBy, input.personaId] }
+  const nextTurn: ActiveTurn = {
+    ...turn,
+    failedBy: [...turn.failedBy, input.personaId],
+    failureCause: input.cause === 'error' ? 'error' : turn.failureCause,
+  }
   return closeWindowIfComplete(state, nextTurn, input.nowMs, config, [])
 }

@@ -208,7 +208,7 @@ describe('createJevCentralLivePolicy', () => {
     ])
 
     expect(judge.calls).toHaveLength(1)
-    expect(manager).toEqual({ kind: 'decline' })
+    expect(manager).toEqual({ kind: 'decline', reason: 'not_owner' })
     expect(peer).toMatchObject({
       kind: 'request',
       request: {
@@ -251,7 +251,10 @@ describe('createJevCentralLivePolicy', () => {
       policy.decide(input('manager', 'turn-1', routingContext)),
       policy.decide(input('peer', 'turn-1', routingContext)),
     ])
-    expect(decisions).toEqual([{ kind: 'decline' }, { kind: 'decline' }])
+    expect(decisions).toEqual([
+      { kind: 'decline', reason: 'self_directed_move' },
+      { kind: 'decline', reason: 'self_directed_move' },
+    ])
   })
 
   it('uses the central Choice for a declared pair', async () => {
@@ -267,7 +270,7 @@ describe('createJevCentralLivePolicy', () => {
       policy.decide(input('peer', 'turn-1', routingContext)),
     ])
     expect(manager).toMatchObject({ kind: 'request', request: { personaId: 'manager' } })
-    expect(peer).toEqual({ kind: 'decline' })
+    expect(peer).toEqual({ kind: 'decline', reason: 'not_owner' })
   })
 
   it('rejects a failed judge once and never invents a decision', async () => {
