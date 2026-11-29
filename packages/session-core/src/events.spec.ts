@@ -194,6 +194,15 @@ describe('event payload schemas', () => {
     }
   })
 
+  it('rejects a yield cause for a reason other than policy_timeout', () => {
+    expect(
+      eventPayloadSchemas['turn.user_yielded'].safeParse({
+        reason: 'all_declined',
+        cause: 'error',
+      }).success,
+    ).toBe(false)
+  })
+
   it('keeps the decline reason and yield cause optional for old transcripts', () => {
     expect(
       eventPayloadSchemas['persona.declined'].safeParse({

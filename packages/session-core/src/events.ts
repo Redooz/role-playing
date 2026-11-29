@@ -209,14 +209,24 @@ export const turnRevokedPayloadSchema = z.strictObject({
 })
 
 /** §3.2: `turn.user_yielded { reason, cause? }`. */
-export const turnUserYieldedPayloadSchema = z.strictObject({
-  reason: userYieldReasonSchema,
-  /**
-   * Set for `policy_timeout`: `timeout` is a deadline, `error` is a provider,
-   * transport or schema failure. It separates the two in the durable log.
-   */
-  cause: policyFailureCauseSchema.optional(),
-})
+export const turnUserYieldedPayloadSchema = z
+  .strictObject({
+    reason: userYieldReasonSchema,
+    /**
+     * Set for `policy_timeout`: `timeout` is a deadline, `error` is a provider,
+     * transport or schema failure. It separates the two in the durable log.
+     */
+    cause: policyFailureCauseSchema.optional(),
+  })
+  .superRefine((payload, ctx) => {
+    if (payload.cause !== undefined && payload.reason !== 'policy_timeout') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'cause is only allowed when reason is "policy_timeout"',
+        path: ['cause'],
+      })
+    }
+  })
 
 /** §3.2: `persona.response.*` always names the grant it is publishing under. */
 export const personaResponseStartedPayloadSchema = z.strictObject({
