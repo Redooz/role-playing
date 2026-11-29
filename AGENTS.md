@@ -18,10 +18,11 @@ turn arbiter, a two-persona text driver and the `det-persona` control arm; its
 capability target was not met. M3c added the two-sided `m3b-v2` suite; its
 speak-required MDE was not met in either language. M3d repaired the ownership
 contract and compared `jev-central` and `jev-persona` on the frozen holdout: no
-arm passed the both-language rule. English live two-persona text routing then
-adopted `jev-central` provisionally under the narrowed English-only scope;
-French, single-persona and canned sessions stay on `det-persona`. That adoption
-still needs its pre-registered fresh-context English confirmation run.
+arm passed the both-language rule. English live two-persona text sessions were
+then wired to `jev-central` under the owner's narrowed English scope, but that
+wiring is **on trial, not adopted**: the both-language gate failed, and the
+pre-registered fresh-context English confirmation run has not happened. French,
+single-persona and canned sessions stay on `det-persona`.
 
 The default persona model is LiveKit Gemma `google/gemma-4-31b-it`; semantic
 grading needs OpenRouter, and the Gemma live gate needs
@@ -156,9 +157,9 @@ validator and Jev-canary jobs. The canary is skipped when
 - `apps/cli` — composition root for the line CLI. `main.ts` reads env, selects
   one persona or a two-persona set, scenario and locale, builds one prompt and
   model per persona, and starts the driver; `routing-policy.adapter.ts` wires
-  English live two-persona sessions to `jev-central` and everything else to
-  `det-persona`; `cli-main.ts` is the REPL, prints `[manager]`/`[peer]` labels in
-  multi-persona mode, and holds no session state.
+  English live two-persona sessions to `jev-central` on trial and everything
+  else to `det-persona`; `cli-main.ts` is the REPL, prints
+  `[manager]`/`[peer]` labels in multi-persona mode, and holds no session state.
 - `evals/` — manifests, tasks, golden labels, rubrics, schemas, baselines and
   `decisions.md`; `results/` is git-ignored except the curated `index.md`, and
   analysis notes live in Notion rather than `evals/analysis/`.
@@ -287,8 +288,8 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   human double-labelling could make it `stable`.
 - **Separate English and French data.** Passing in one language does not count
   for the other. English is the product language; French routing stays on
-  `det-persona` and is a secondary diagnostic until it has its own passing gate.
-  Audio work does not start before M5.
+  `det-persona` and has no adopted policy. Report French separately; English
+  evidence does not transfer. Audio work does not start before M5.
 - **Locale is not a language.** Keep `lang: 'en' | 'fr'` for routing, task paths
   and Jev. `locale` is a canonical BCP 47 tag (`en`, `fr`, `en-GB`, `fr-CA`); use
   `en-GB`, never `en-UK`. A missing locale variant is a hard error, never a
@@ -299,15 +300,16 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   Empty-after-filtering is a policy violation, not an outage and not a pass.
 - **Current code is two-speaker text.** M3b supports two personas in one text
   session (`manager` and `peer`) with one grant at a time. English live
-  two-persona sessions route with `jev-central`, adopted provisionally in M3d D6
-  under the English-only scope; French, single-persona and canned sessions stay
-  on `det-persona`, and `--routing det-persona` forces the incumbent. Do not add
-  a third speaker, audio, extraction or production routing before the relevant
-  milestone. The client persona can still run single-persona.
+  two-persona sessions are wired to `jev-central` **on trial, not adopted**: the
+  M3d both-language gate failed, and the pre-registered fresh-context English
+  confirmation run is still pending. French, single-persona and canned sessions
+  stay on `det-persona`, and `--routing det-persona` forces the incumbent. Do not
+  add a third speaker, audio, extraction or production routing before the
+  relevant milestone. The client persona can still run single-persona.
 - **M3b and M3d evidence is a finding, not an adoption.** M3b's English
   capability target regressed and the French target stayed below the MDE. M3d's
-  both-language rule adopted no arm, and the English-only `jev-central` adoption
-  is provisional until its pre-registered fresh-context confirmation passes.
+  both-language rule adopted no arm. The English-only `jev-central` wiring is on
+  trial, not adopted, until the pre-registered fresh-context confirmation passes.
   Report those results; do not rerun until a favourable result appears, lower an
   MDE, or promote a shadow arm.
 
