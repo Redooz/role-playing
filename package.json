@@ -24,6 +24,7 @@
     "test:bench": "node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run --project bench",
     "bench:m3b-timing": "RUN_M3B_TIMING=1 node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run --project bench tools/routing-bench/src/m3b-timing.bench.spec.ts",
     "mutation": "stryker run && node scripts/check-mutation-floor.mjs",
+    "mutation:changed": "node scripts/mutation-changed.mjs",
     "chat": "node --env-file-if-exists=.env apps/cli/src/cli.ts",
     "eval": "node --env-file-if-exists=.env tools/eval-harness-cli/src/cli.ts",
     "eval:m3b-shadow": "node --env-file-if-exists=.env tools/routing-bench/src/m3b-shadow.cli.ts",
