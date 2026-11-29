@@ -4,6 +4,8 @@ import {
   eventPayloadSchemas,
   isSessionEventName,
   parseSessionEvent,
+  personaDeclineReasonSchema,
+  policyFailureCauseSchema,
   sessionEventNames,
   sessionEventSchema,
   type SessionEvent,
@@ -71,8 +73,8 @@ const payloadCases = {
     },
   },
   'persona.declined': {
-    good: { turnId: TURN_ID, personaId: PERSONA_ID },
-    bad: { turnId: TURN_ID },
+    good: { turnId: TURN_ID, personaId: PERSONA_ID, reason: 'no_owner' },
+    bad: { turnId: TURN_ID, personaId: PERSONA_ID, reason: 'because' },
   },
   'turn.granted': {
     good: {
@@ -92,8 +94,8 @@ const payloadCases = {
     bad: { grantId: GRANT_ID, reason: 'because' },
   },
   'turn.user_yielded': {
-    good: { reason: 'all_declined' },
-    bad: { reason: 'nobody_wanted_it' },
+    good: { reason: 'policy_timeout', cause: 'error' },
+    bad: { reason: 'policy_timeout', cause: 'because' },
   },
   'persona.response.started': {
     good: { grantId: GRANT_ID },
@@ -157,6 +159,51 @@ describe('event payload schemas', () => {
     expect(cancelled.safeParse({ ...base, detail: 'ok' }).success).toBe(true)
     expect(cancelled.safeParse({ ...base, detail: '' }).success).toBe(false)
     expect(cancelled.safeParse({ ...base, detail: 'x'.repeat(241) }).success).toBe(false)
+  })
+
+  it('accepts every content-free decline reason and policy failure cause', () => {
+    const reasons = [
+      'no_contribution',
+      'pause_would_benefit_user',
+      'no_owner',
+      'self_directed_move',
+      'unresolved_owner',
+      'not_owner',
+    ] as const
+    const causes = ['timeout', 'error'] as const
+
+    expect([...personaDeclineReasonSchema.options]).toEqual([...reasons])
+    expect([...policyFailureCauseSchema.options]).toEqual([...causes])
+
+    for (const reason of reasons) {
+      expect(
+        eventPayloadSchemas['persona.declined'].safeParse({
+          turnId: TURN_ID,
+          personaId: PERSONA_ID,
+          reason,
+        }).success,
+      ).toBe(true)
+    }
+    for (const cause of causes) {
+      expect(
+        eventPayloadSchemas['turn.user_yielded'].safeParse({
+          reason: 'policy_timeout',
+          cause,
+        }).success,
+      ).toBe(true)
+    }
+  })
+
+  it('keeps the decline reason and yield cause optional for old transcripts', () => {
+    expect(
+      eventPayloadSchemas['persona.declined'].safeParse({
+        turnId: TURN_ID,
+        personaId: PERSONA_ID,
+      }).success,
+    ).toBe(true)
+    expect(
+      eventPayloadSchemas['turn.user_yielded'].safeParse({ reason: 'all_declined' }).success,
+    ).toBe(true)
   })
 
   it('requires targetGrantId only for interject requests', () => {

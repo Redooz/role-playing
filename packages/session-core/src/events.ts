@@ -117,6 +117,27 @@ export const userYieldReasonSchema = z.enum([
 
 export type UserYieldReason = z.infer<typeof userYieldReasonSchema>
 
+/**
+ * Why a persona declined the turn. These are content-free labels, not text:
+ * the same vocabulary the routing policy uses, kept local so `session-core`
+ * does not depend on the policy package.
+ */
+export const personaDeclineReasonSchema = z.enum([
+  'no_contribution',
+  'pause_would_benefit_user',
+  'no_owner',
+  'self_directed_move',
+  'unresolved_owner',
+  'not_owner',
+])
+
+export type PersonaDeclineReason = z.infer<typeof personaDeclineReasonSchema>
+
+/** Why a policy call produced no decision. A failure is never a decline. */
+export const policyFailureCauseSchema = z.enum(['timeout', 'error'])
+
+export type PolicyFailureCause = z.infer<typeof policyFailureCauseSchema>
+
 /** Why an in-flight response stopped; matches the revocation causes above. */
 export const responseCancellationReasonSchema = z.enum([
   'interrupted',
@@ -172,6 +193,8 @@ export const personaRequestedTurnPayloadSchema = z.strictObject({
 export const personaDeclinedPayloadSchema = z.strictObject({
   turnId: turnIdSchema,
   personaId: personaIdSchema,
+  /** Content-free reason; absent when the policy did not report one. */
+  reason: personaDeclineReasonSchema.optional(),
 })
 
 /** §3.2: `turn.granted { grant }`. */
@@ -185,9 +208,14 @@ export const turnRevokedPayloadSchema = z.strictObject({
   reason: revocationReasonSchema,
 })
 
-/** §3.2: `turn.user_yielded { reason }`. */
+/** §3.2: `turn.user_yielded { reason, cause? }`. */
 export const turnUserYieldedPayloadSchema = z.strictObject({
   reason: userYieldReasonSchema,
+  /**
+   * Set for `policy_timeout`: `timeout` is a deadline, `error` is a provider,
+   * transport or schema failure. It separates the two in the durable log.
+   */
+  cause: policyFailureCauseSchema.optional(),
 })
 
 /** §3.2: `persona.response.*` always names the grant it is publishing under. */

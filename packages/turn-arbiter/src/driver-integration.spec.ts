@@ -288,7 +288,7 @@ describe('turn arbiter behind the multi-persona driver', () => {
     const events = await finish(driver, harness)
 
     expect(events.at(-2)?.type).toBe('turn.user_yielded')
-    expect(events.at(-2)?.payload).toEqual({ reason: 'policy_timeout' })
+    expect(events.at(-2)?.payload).toEqual({ reason: 'policy_timeout', cause: 'timeout' })
   })
 
   it('keeps the interject window open when the request window outlasts the hold', async () => {

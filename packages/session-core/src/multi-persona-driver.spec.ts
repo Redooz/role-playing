@@ -528,6 +528,58 @@ describe('multi-persona session driver', () => {
     expect(guardTurnEvents(events).ok).toBe(true)
   })
 
+  it('passes a policy decline reason into the arbiter input', async () => {
+    const arbiterInputs: SessionArbiterInput<TestContext>[] = []
+    const { driver, harness } = openMulti({
+      models: [
+        ['manager', scriptedModel(['x'])],
+        ['peer', scriptedModel(['y'])],
+      ],
+      policy: { decide: () => ({ kind: 'decline', reason: 'no_owner' }) },
+      arbiterInputs,
+    })
+
+    await driver.send('Anyone?')
+    await runToEnd(driver, harness)
+
+    const declined = arbiterInputs.filter((input) => input.kind === 'declined')
+    expect(declined).toHaveLength(2)
+    expect(declined).toMatchObject([
+      { turnId: expect.any(String), personaId: 'manager', reason: 'no_owner' },
+      { turnId: expect.any(String), personaId: 'peer', reason: 'no_owner' },
+    ])
+  })
+
+  it('omits the decline reason when the policy does not report one', async () => {
+    const arbiterInputs: SessionArbiterInput<TestContext>[] = []
+    const { driver, harness } = openMulti({
+      models: [
+        ['manager', scriptedModel(['x'])],
+        ['peer', scriptedModel(['y'])],
+      ],
+      policy: { decide: () => ({ kind: 'decline' }) },
+      arbiterInputs,
+    })
+
+    await driver.send('Anyone?')
+    await runToEnd(driver, harness)
+
+    expect(arbiterInputs.filter((input) => input.kind === 'declined')).toStrictEqual([
+      {
+        kind: 'declined',
+        turnId: expect.any(String),
+        personaId: 'manager',
+        nowMs: expect.any(Number),
+      },
+      {
+        kind: 'declined',
+        turnId: expect.any(String),
+        personaId: 'peer',
+        nowMs: expect.any(Number),
+      },
+    ])
+  })
+
   it('records a policy timeout as a failed policy, never as a decline', async () => {
     const { driver, harness } = openMulti({
       models: [

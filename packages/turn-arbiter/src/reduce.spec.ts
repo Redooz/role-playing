@@ -124,7 +124,7 @@ describe('turn arbiter normal flow', () => {
       personaId: 'peer',
       nowMs: 10,
     })
-    expect(first.effects).toEqual([
+    expect(first.effects).toStrictEqual([
       emitted('persona.declined', { turnId: 'turn-1', personaId: 'peer' }),
     ])
     expect(first.state.phase).toBe('window_open')
@@ -135,11 +135,29 @@ describe('turn arbiter normal flow', () => {
       personaId: 'manager',
       nowMs: 20,
     })
-    expect(second.effects).toEqual([
+    expect(second.effects).toStrictEqual([
       emitted('persona.declined', { turnId: 'turn-1', personaId: 'manager' }),
       emitted('turn.user_yielded', { reason: 'all_declined' }),
     ])
     expect(second.state.phase).toBe('idle')
+  })
+
+  it('carries a reported decline reason into persona.declined', () => {
+    const first = run(openWindow(), {
+      kind: 'declined',
+      turnId: 'turn-1',
+      personaId: 'peer',
+      reason: 'no_owner',
+      nowMs: 10,
+    })
+
+    expect(first.effects).toEqual([
+      emitted('persona.declined', {
+        turnId: 'turn-1',
+        personaId: 'peer',
+        reason: 'no_owner',
+      }),
+    ])
   })
 
   it('waits for the window to close before deciding', () => {
@@ -154,7 +172,9 @@ describe('turn arbiter normal flow', () => {
   it('yields a policy timeout when the window expires unanswered', () => {
     const closed = run(openWindow(), { kind: 'tick', nowMs: 1_000 })
 
-    expect(closed.effects).toEqual([emitted('turn.user_yielded', { reason: 'policy_timeout' })])
+    expect(closed.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'timeout' }),
+    ])
     expect(closed.state.phase).toBe('idle')
   })
 
@@ -169,7 +189,9 @@ describe('turn arbiter normal flow', () => {
 
     const expired = run(declined.state, { kind: 'tick', nowMs: 1_000 })
 
-    expect(expired.effects).toEqual([emitted('turn.user_yielded', { reason: 'policy_timeout' })])
+    expect(expired.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'timeout' }),
+    ])
     expect(expired.state.phase).toBe('idle')
   })
 

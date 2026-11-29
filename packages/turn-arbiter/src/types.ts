@@ -1,7 +1,9 @@
 import type { RoutingContext } from '@rp/routing-policy'
 import type {
   EventPayloadFor,
+  PersonaDeclineReason,
   PersonaId,
+  PolicyFailureCause,
   RevocationReason,
   SessionEventName,
   TurnRequest,
@@ -38,6 +40,8 @@ export interface ActiveTurn {
   readonly declinedBy: readonly PersonaId[]
   /** Personas whose policy call timed out or errored; never a decline. */
   readonly failedBy: readonly PersonaId[]
+  /** Worst policy failure cause in the window; `timeout` until one reports. */
+  readonly failureCause: PolicyFailureCause
 }
 
 /** The single current grant. */
@@ -130,6 +134,8 @@ export interface DeclinedInput {
   readonly kind: 'declined'
   readonly turnId: string
   readonly personaId: PersonaId
+  /** Content-free policy reason; absent when the policy did not report one. */
+  readonly reason?: PersonaDeclineReason
   readonly nowMs: number
 }
 
@@ -144,7 +150,7 @@ export interface PolicyFailedInput {
   readonly kind: 'policy_failed'
   readonly turnId: string
   readonly personaId: PersonaId
-  readonly cause: 'timeout' | 'error'
+  readonly cause: PolicyFailureCause
   readonly nowMs: number
 }
 

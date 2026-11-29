@@ -345,6 +345,7 @@ export class MultiPersonaSessionDriver<
             kind: 'declined',
             turnId,
             personaId,
+            ...(outcome.decision.reason === undefined ? {} : { reason: outcome.decision.reason }),
             nowMs: this.#clock.now(),
           })
           return
