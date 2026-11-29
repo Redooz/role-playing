@@ -308,6 +308,12 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   baseline. Record a new baseline only with `npm run mutation:record` after a
   clean `npm run mutation`; a package with mutants but no recorded floor fails
   the gate.
+- **Run mutation for a layer's diff, not the whole tree.** Use
+  `npm run mutation:changed` (optionally
+  `npm run mutation:changed -- --base <ref>`) after a layer's code changes. It
+  mutates only changed `packages/*/src` and `tools/*/src` files and compares each
+  file with its recorded per-file floor. The full `npm run mutation` is the
+  close-out/scheduled gate; it is not the per-layer loop.
 - A run writes `manifest.json`, `manifest.sha256`, `result.json`, `transcripts/`,
   `grades.jsonl` and `langfuse.json`. `grades.jsonl` is the raw per-trial grade
   copy; `export-run` re-exports a finished run without re-running the model.
