@@ -344,6 +344,9 @@ describe('buildObservationPlan', () => {
       rubricVersion: 'm0-harness-v1',
       verdict: 'accepted',
       transcriptPath: `transcripts/round-0/en/${targetTask}.jsonl`,
+      // Pinned from the executed transcript. The 1.4.0 pin was
+      // 512cd7cf07e328e50a233744ca9e8abaf30b1d5d10966e21dc6f88e1713bdff2;
+      // the only change is the transcript schema header, now 1.5.0.
       transcriptSha256: 'e95c03f90caa919f9e7e8b053d6d963e75200e18d23330e54de3b16b363ac370',
     })
     expect('expectedOutput' in item).toBe(false)

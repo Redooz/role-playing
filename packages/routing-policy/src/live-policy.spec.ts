@@ -5,6 +5,7 @@ import {
   createDetPersonaLivePolicy,
   DET_PERSONA_LIVE_POLICY_ID,
   DET_PERSONA_LIVE_POLICY_VERSION,
+  policyDecisionFor,
 } from './live-policy.js'
 import type { RoutingContext } from './schemas.js'
 import { routingDeclineReasonSchema } from './schemas.js'
@@ -24,6 +25,28 @@ function input(
 }
 
 describe('det-persona live policy', () => {
+  it('maps a decision without turning unsettled into a decline', () => {
+    const request = {
+      turnId: 'turn-1',
+      personaId: 'peer',
+      action: 'speak' as const,
+      urgency: 0.5,
+      confidence: 0.5,
+      addressedByUser: false,
+      objectiveRelevance: 0.5,
+    }
+
+    expect(policyDecisionFor({ personaId: 'peer', kind: 'request' }, () => request)).toEqual({
+      kind: 'request',
+      request,
+    })
+    expect(
+      policyDecisionFor({ personaId: 'peer', kind: 'decline', reason: 'no_owner' }, () => request),
+    ).toEqual({ kind: 'decline', reason: 'no_owner' })
+    expect(() =>
+      policyDecisionFor({ personaId: 'peer', kind: 'unsettled' }, () => request),
+    ).toThrow(/unsettled/)
+  })
   it('keeps the decline vocabulary aligned with the event schema', () => {
     expect([...routingDeclineReasonSchema.options].sort()).toEqual(
       [...personaDeclineReasonSchema.options].sort(),

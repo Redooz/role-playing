@@ -1,4 +1,9 @@
-import type { PersonaPolicyInput, PersonaTurnPolicy } from '@rp/session-core'
+import type {
+  PersonaPolicyDecision,
+  PersonaPolicyInput,
+  PersonaTurnPolicy,
+  TurnRequest,
+} from '@rp/session-core'
 import type { RoutingContext } from './schemas.js'
 import { derivePersonaDecision, deriveTurnRequest, type PersonaDecision } from './derive.js'
 import {
@@ -23,6 +28,24 @@ import {
 export const DET_PERSONA_LIVE_POLICY_ID = 'det-persona'
 export const DET_PERSONA_LIVE_POLICY_VERSION = 'm3b-det-persona-live-policy-v1'
 
+/**
+ * Map a decision to the portable policy shape.
+ *
+ * Deterministic judgments cannot produce `unsettled`; if that ever changes, the
+ * turn is a failed policy call, not a "no". The request is built lazily so the
+ * error path does not fabricate a speaker.
+ */
+export function policyDecisionFor(
+  decision: PersonaDecision,
+  requestFor: () => TurnRequest,
+): PersonaPolicyDecision {
+  if (decision.kind === 'unsettled') {
+    throw new Error('det-persona cannot produce an unsettled decision')
+  }
+  if (decision.kind === 'decline') return { kind: 'decline', reason: decision.reason }
+  return { kind: 'request', request: requestFor() }
+}
+
 /** Create one deterministic policy instance for a session or a trial. */
 export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> {
   return {
@@ -41,16 +64,11 @@ export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> 
 
       if (input.action === 'speak') {
         // Deterministic judgments are 0/1, so `derivePersonaDecision` can only
-        // return request or decline here; the cast keeps the impossible
-        // unsettled case out of the runtime branch.
-        if (decision.kind !== 'request') {
-          const declined = decision as Extract<PersonaDecision, { kind: 'decline' }>
-          return { kind: 'decline', reason: declined.reason }
-        }
-        return {
-          kind: 'request',
-          request: deriveTurnRequest(context, persona, judgments, utterance),
-        }
+        // return request or decline here; `policyDecisionFor` rejects anything
+        // else instead of turning an uncertain call into a decline.
+        return policyDecisionFor(decision, () =>
+          deriveTurnRequest(context, persona, judgments, utterance),
+        )
       }
 
       if (input.targetGrantId === undefined) {

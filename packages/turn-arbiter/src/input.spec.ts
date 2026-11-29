@@ -141,12 +141,14 @@ describe('arbiter input parsing', () => {
     }
   })
 
-  it('keeps a known decline reason and drops an unknown one', () => {
+  it('keeps a known decline reason and drops only an unknown one', () => {
     expect(parseArbiterInput({ ...INPUTS.declined, reason: 'no_owner' }, CONFIG)).toEqual({
       ...INPUTS.declined,
       reason: 'no_owner',
     })
-    expect(parseArbiterInput({ ...INPUTS.declined, reason: 'because' }, CONFIG)).toBeUndefined()
+    expect(parseArbiterInput({ ...INPUTS.declined, reason: 'because' }, CONFIG)).toEqual(
+      INPUTS.declined,
+    )
   })
 
   it('drops a non-number clock before the clock check runs for every kind', () => {
