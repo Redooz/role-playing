@@ -393,8 +393,7 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   reopen a PR to get another review. Do not run `gh stack merge` or
   `gh pr merge`; the user merges every layer and the final stack. Approval starts
   the next layer only and is not merge permission. Silence is not approval. Put
-  `AGENTS.md` changes in the milestone's docs or close-out layer (M3e D0/D7) so
-  review rules stay stable.
+  `AGENTS.md` changes in D1 or D7 so review rules stay stable.
 - The `opencode review` workflow reviews a PR against `AGENTS.md` from the base
   branch, so a PR cannot relax its own review rules; changes to this file take
   effect after merge.
