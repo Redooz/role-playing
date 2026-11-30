@@ -13,7 +13,8 @@ import { z } from 'zod'
  *   `persona.response.cancelled.detail`; `1.4.0` added the optional
  *   persona/scenario/locale/prompt stamps to the session log header; `1.5.0`
  *   added the optional `persona.declined.reason` and
- *   `turn.user_yielded.cause`.
+ *   `turn.user_yielded.cause`; `1.6.0` added `director.decision` and
+ *   `director.fallback`.
  * - **Breaking change → major bump** (`1.x.y` → `2.0.0`) **and** a task
  *   migration note. Removed or renamed events/fields, changed field meaning,
  *   new required fields, or narrowed enums break readers and therefore require
@@ -25,7 +26,7 @@ import { z } from 'zod'
  * replaying it: a different major version must be migrated first, never parsed
  * leniently.
  */
-export const TRANSCRIPT_SCHEMA_VERSION = '1.5.0'
+export const TRANSCRIPT_SCHEMA_VERSION = '1.6.0'
 
 /**
  * First schema version whose records must satisfy the structural content-class

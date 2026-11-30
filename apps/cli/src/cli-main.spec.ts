@@ -1444,7 +1444,112 @@ describe('replay labels from the saved header', () => {
     }
   })
 
-  it('replays a single-persona label and a yield status line', async () => {
+  it('announces a natural wrap-up but not a manual or failure completion', async () => {
+    const io = captureIo()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const driver: SessionDriver = {
+      sessionId: 'fake',
+      events: (async function* () {
+        yield { type: 'session.completed', payload: { reason: 'wrap_up' } }
+        release()
+      })() as AsyncIterable<SessionEvent>,
+      async start() {},
+      async send() {},
+      async interrupt() {},
+      async close() {},
+    }
+
+    await runCli({
+      input: (async function* () {
+        yield 'hello'
+        await gate
+      })(),
+      io: io.io,
+      driver,
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+
+    expect(io.text()).toContain('[session wrapped up]')
+
+    const failureIo = captureIo()
+    let releaseFailure: () => void = () => undefined
+    const failureGate = new Promise<void>((resolve) => {
+      releaseFailure = resolve
+    })
+    const failureDriver: SessionDriver = {
+      sessionId: 'fake-failure',
+      events: (async function* () {
+        yield { type: 'session.completed', payload: {} }
+        releaseFailure()
+      })() as AsyncIterable<SessionEvent>,
+      async start() {},
+      async send() {},
+      async interrupt() {},
+      async close() {},
+    }
+
+    await runCli({
+      input: (async function* () {
+        yield 'hello'
+        await failureGate
+      })(),
+      io: failureIo.io,
+      driver: failureDriver,
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+
+    expect(failureIo.text()).not.toContain('[session wrapped up]')
+
+    const manual = captureIo()
+    await runCli({
+      input: linesOf('/quit'),
+      io: manual.io,
+      driver: driverWith(scriptedModel(['unused'])),
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+    expect(manual.text()).not.toContain('[session wrapped up]')
+  })
+
+  it('stops reading when the driver completes and releases the input iterator', async () => {
+    const io = captureIo()
+    let returned = 0
+    const input: AsyncIterableIterator<string> = {
+      [Symbol.asyncIterator]() {
+        return this
+      },
+      next: () => new Promise<IteratorResult<string>>(() => undefined),
+      async return() {
+        returned += 1
+        return { done: true, value: undefined }
+      },
+    }
+    const driver: SessionDriver = {
+      sessionId: 'fake',
+      events: (async function* () {
+        yield { type: 'session.completed', payload: { reason: 'wrap_up' } }
+      })() as AsyncIterable<SessionEvent>,
+      completed: Promise.resolve(),
+      async start() {},
+      async send() {},
+      async interrupt() {},
+      async close() {},
+    }
+
+    await runCli({
+      input,
+      io: io.io,
+      driver,
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+
+    expect(returned).toBe(1)
+    expect(io.text()).toContain('[session wrapped up]')
+  })
+
+  it('replays a single-persona label, a yield and a natural wrap-up', async () => {
     const io = captureIo()
     const saved = logText(
       [
@@ -1467,7 +1572,7 @@ describe('replay labels from the saved header', () => {
           type: 'turn.user_yielded',
           payload: { reason: 'policy_timeout', cause: 'error' },
         },
-        { type: 'session.completed', payload: {} },
+        { type: 'session.completed', payload: { reason: 'wrap_up' } },
       ],
       { ...header, personaIds: ['manager'] },
     )
@@ -1484,6 +1589,6 @@ describe('replay labels from the saved header', () => {
     expect(io.text()).toContain('persona> Hi')
     expect(io.text()).not.toContain('[manager] Hi')
     expect(io.text()).toContain('[turn incomplete: routing failed]')
-    expect(io.text()).toContain('session completed')
+    expect(io.text()).toContain('[session wrapped up]')
   })
 })

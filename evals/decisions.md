@@ -858,3 +858,40 @@ first persona turn (for example the peer opens on the ticket in
 `request-deadline-extension`). No floor, threshold, frozen manifest, baseline or
 golden file changed; `npm run mutation:changed -- --base origin/main` passed
 (`template-gemma.ts` 97.62/98.40, `template.ts` 100/100, `version.ts` 100/100).
+
+### D3 async Fast Director (2026-11-30)
+
+**Change.** New pure `packages/director` (contracts, compact prompt, strict
+parser, canned port), a LiveKit Inference adapter in `packages/pipeline`, and an
+optional background Director in the single-persona driver. The Director runs
+only after learner-triggered turns; the reply hot path never awaits it. A
+decision that loses the race to a new turn is dropped as `stale_dropped`.
+
+**Schema 1.6.0 (additive).** `director.decision` is `restricted` (it can carry a
+`cueNote`); `director.fallback` is `contentFree`; `session.completed.reason` is
+an optional `wrap_up` label. Older transcripts still parse, and canned replay
+without a Director stays byte-identical.
+
+**Strict JSON probe (1 live call).** LiveKit Inference
+`google/gemma-4-31b-it` accepted `response_format: { type: 'json_schema',
+strict: true }` with `temperature: 0` and `max_completion_tokens: 96`. The first
+probe returned a schema-valid object but chose `speaker: "learner"`; the prompt
+and schema description now pin the speaker to an eligible persona id or
+`yield`, and the second probe passed. The adapter keeps a `json_object`
+fallback mode for a future endpoint that rejects guided decoding.
+
+**Live CLI smoke sessions (wall clock).**
+
+| Scenario                     | Observed                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request-deadline-extension` | Realistic pushback on vague answers; Director decisions 329/395/464/1095 ms; phase stayed `opening_pushback` until the learner named the missing figures and summary                       |
+| `decline-meeting-invitation` | Phase progression `opening_pushback` → `negotiation` → `wrap_up`; `closure: wrap_up_next`; one closing turn; `session.completed { reason: 'wrap_up' }`; CLI printed `[session wrapped up]` |
+
+Director failures never blocked a reply. The CLI now opens readline after the
+greeting, so piped input is not lost while a live greeting streams.
+
+**Verification.** `lint`, `format:check`, `typecheck`, `test:unit` (3,699 passed)
+and `validate:tasks` pass; `npm run mutation:changed -- --base origin/main`
+passes every recorded floor (`session-core/driver.ts` 88.74/89.70 vs
+88.61/89.46, `apps/cli/main.ts` 97.93/98.51, `cli-main.ts` 97.73/97.73). No
+threshold, baseline, frozen manifest or golden file changed.

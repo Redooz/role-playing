@@ -17,6 +17,7 @@ Options:
   --session-id <id>         override the per-process session id (tests only)
   --task <id>               record a task id in the log header
   --prompt-date <date>      pinned YYYY-MM-DD for the prompt (default: today)
+  --no-director             disable the async Fast Director in live 1-on-1 sessions
   --help                    show this help
 
 Live mode requires LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the environment
