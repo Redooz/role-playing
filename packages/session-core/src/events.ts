@@ -208,8 +208,7 @@ export const turnRevokedPayloadSchema = z.strictObject({
   reason: revocationReasonSchema,
 })
 
-/** §3.2: `turn.user_yielded { reason, cause? }`. */
-export const turnUserYieldedPayloadSchema = z
+/** §3.2: `turn.user_yielded { reason, cause? }`. */ export const turnUserYieldedPayloadSchema = z
   .strictObject({
     reason: userYieldReasonSchema,
     /**
@@ -267,7 +266,55 @@ export const personaUtterancePartialPayloadSchema = z.strictObject({
 })
 
 /** No required payload beyond the event itself; session totals belong in evals. */
-export const sessionCompletedPayloadSchema = z.strictObject({})
+export const sessionCompletedPayloadSchema = z.strictObject({
+  /**
+   * Present only for a natural Director wrap-up. A manual close or EOF leaves
+   * it absent, so a reader can tell an automatic ending from a user stop.
+   */
+  reason: z.literal('wrap_up').optional(),
+})
+
+/* ------------------------------------------------------------------------- */
+/* V1 async Fast Director telemetry (schema 1.6.0)                            */
+/* ------------------------------------------------------------------------- */
+
+/** Tactical cue attached to the next persona turn. */
+export const directorCueSchema = z.enum([
+  'push_back',
+  'probe',
+  'clarify',
+  'concede',
+  'wrap_up',
+  'neutral',
+])
+
+export type DirectorCue = z.infer<typeof directorCueSchema>
+
+export const directorClosureSchema = z.enum(['none', 'wrap_up_next', 'already_closed'])
+
+export type DirectorClosure = z.infer<typeof directorClosureSchema>
+
+/** One accepted background decision. `phase` is the phase after it is applied. */
+export const directorDecisionPayloadSchema = z.strictObject({
+  phase: z.string().min(1).optional(),
+  cue: directorCueSchema,
+  /** Optional single-line pushback note; content-bearing, so restricted. */
+  cueNote: z.string().min(1).max(60).optional(),
+  closure: directorClosureSchema,
+  latencyMs: z.number().nonnegative(),
+  modelId: z.string().min(1),
+})
+
+export type DirectorDecisionPayload = z.infer<typeof directorDecisionPayloadSchema>
+
+/** Why a background decision was not applied. Content-free by construction. */
+export const directorFallbackPayloadSchema = z.strictObject({
+  reason: z.enum(['timeout', 'provider_error', 'invalid_output', 'stale_dropped']),
+  latencyMs: z.number().nonnegative(),
+  modelId: z.string().min(1),
+})
+
+export type DirectorFallbackPayload = z.infer<typeof directorFallbackPayloadSchema>
 
 /* ------------------------------------------------------------------------- */
 /* Event name → payload schema                                               */
@@ -293,6 +340,8 @@ export const eventPayloadSchemas = {
   'persona.response.chunk': personaResponseChunkPayloadSchema,
   'persona.response.committed': personaResponseCommittedPayloadSchema,
   'persona.response.cancelled': personaResponseCancelledPayloadSchema,
+  'director.decision': directorDecisionPayloadSchema,
+  'director.fallback': directorFallbackPayloadSchema,
   'session.completed': sessionCompletedPayloadSchema,
 } as const
 
@@ -375,6 +424,14 @@ export const sessionEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('persona.response.cancelled'),
     payload: personaResponseCancelledPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('director.decision'),
+    payload: directorDecisionPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('director.fallback'),
+    payload: directorFallbackPayloadSchema,
   }),
   z.strictObject({
     type: z.literal('session.completed'),

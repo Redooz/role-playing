@@ -82,14 +82,15 @@ const HELP_LINES = [
 export async function runCli(options: RunCliOptions): Promise<void> {
   const { input, io, driver, provider } = options
   const readFileImpl = options.readFile ?? ((path: string) => readFile(path, 'utf8'))
-  const multiPersona = (options.selection?.personas?.length ?? 0) > 1
+  const personas = options.selection?.personas ?? []
+  const multiPersona = personas.length > 1
 
   io.out(`provider: ${provider.kind} (${provider.label})`)
   io.out(`session: ${driver.sessionId}`)
   if (options.selection !== undefined) {
     if (multiPersona) {
       io.out(
-        `personas: ${(options.selection.personas ?? [])
+        `personas: ${personas
           .map((persona) => `${persona.personaId} (${persona.personaName})`)
           .join(
             ', ',
@@ -166,6 +167,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
           io.write('\n')
           lineOpen = false
         }
+        if (event.payload.reason === 'wrap_up') io.out('[session wrapped up]')
         break
       case 'turn.user_yielded':
         io.out(yieldLabel(event))
@@ -192,48 +194,62 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   })()
 
   const pending = new Set<Promise<void>>()
+  const iterator = input[Symbol.asyncIterator]()
+  const completion = driver.completed
   let closed = false
 
-  for await (const raw of input) {
-    const line = raw.replace(/\r$/, '')
-    if (line.trim() === '') continue
+  try {
+    while (true) {
+      const next = await (completion === undefined
+        ? iterator.next()
+        : Promise.race([
+            iterator.next(),
+            completion.then(() => ({ done: true as const, value: undefined })),
+          ]))
+      if (next.done === true) break
+      const raw = next.value
+      const line = raw.replace(/\r$/, '')
+      if (line.trim() === '') continue
 
-    if (line === '/quit') {
-      await driver.close()
-      closed = true
-      break
-    }
+      if (line === '/quit') {
+        closed = true
+        await driver.close()
+        break
+      }
 
-    if (line === '/help') {
-      for (const helpLine of HELP_LINES) io.out(helpLine)
-      continue
-    }
-
-    if (line === '/interrupt') {
-      await driver.interrupt()
-      continue
-    }
-
-    if (line === '/replay' || line.startsWith('/replay ')) {
-      const path = line.slice('/replay'.length).trim()
-      if (path === '') {
-        io.err('usage: /replay <file>')
+      if (line === '/help') {
+        for (const helpLine of HELP_LINES) io.out(helpLine)
         continue
       }
-      await driver.interrupt()
-      try {
-        await printReplay(path, io, readFileImpl)
-      } catch (error) {
-        io.err(`replay failed: ${messageOf(error)}`)
-      }
-      continue
-    }
 
-    const sending = driver.send(line).catch((error: unknown) => {
-      io.err(`send failed: ${messageOf(error)}`)
-    })
-    pending.add(sending)
-    void sending.finally(() => pending.delete(sending))
+      if (line === '/interrupt') {
+        await driver.interrupt()
+        continue
+      }
+
+      if (line === '/replay' || line.startsWith('/replay ')) {
+        const path = line.slice('/replay'.length).trim()
+        if (path === '') {
+          io.err('usage: /replay <file>')
+          continue
+        }
+        await driver.interrupt()
+        try {
+          await printReplay(path, io, readFileImpl)
+        } catch (error) {
+          io.err(`replay failed: ${messageOf(error)}`)
+        }
+        continue
+      }
+
+      const sending = driver.send(line).catch((error: unknown) => {
+        io.err(`send failed: ${messageOf(error)}`)
+      })
+      pending.add(sending)
+      void sending.finally(() => pending.delete(sending))
+    }
+  } finally {
+    await iterator.return?.()
   }
 
   await Promise.all([...pending])
@@ -323,7 +339,7 @@ async function printReplay(
         io.out(yieldLabel(event))
         break
       case 'session.completed':
-        io.out('session completed')
+        io.out(event.payload.reason === 'wrap_up' ? '[session wrapped up]' : 'session completed')
         break
       default:
         break

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import {
   eventFromTranscriptRecord,
+  expectedContentClass,
   NORMALIZED_EXECUTION_ID,
   NORMALIZED_T_WALL,
   normalizeTranscriptRecord,
@@ -448,5 +449,15 @@ describe('normalizedTranscriptJsonl', () => {
     expect(() =>
       normalizedTranscriptJsonl([{ ...record(0), kind: 'persona.response.chunk', payload: {} }]),
     ).toThrow()
+  })
+
+  it('classifies director telemetry by content', () => {
+    expect(expectedContentClass('director.decision')).toBe('restricted')
+    expect(expectedContentClass('director.fallback')).toBe('contentFree')
+  })
+
+  it('rejects a non-object record and a non-string schema version', () => {
+    expect(() => parseTranscriptRecord(null)).toThrow()
+    expect(() => parseTranscriptRecord({ schemaVersion: 1 })).toThrow()
   })
 })

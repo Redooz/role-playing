@@ -55,6 +55,7 @@ const RESTRICTED_EVENT_KINDS: ReadonlySet<SessionEventName> = new Set([
   'persona.response.chunk',
   'persona.response.committed',
   'persona.response.cancelled',
+  'director.decision',
 ])
 
 /**
