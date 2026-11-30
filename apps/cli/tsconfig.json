@@ -8,6 +8,7 @@
   "references": [
     { "path": "../../packages/shared" },
     { "path": "../../packages/session-core" },
+    { "path": "../../packages/director" },
     { "path": "../../packages/pipeline" },
     { "path": "../../packages/persona-kit" },
     { "path": "../../packages/scenario-kit" },

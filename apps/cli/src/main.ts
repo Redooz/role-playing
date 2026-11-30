@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 import {
@@ -34,11 +34,24 @@ import {
   type Clock,
 } from '@rp/shared'
 import { createCannedDemoModel } from './canned-demo.adapter.js'
+import {
+  createCliDirector,
+  shouldCreateCliDirector,
+  type CliDirectorWiring,
+} from './director.adapter.js'
 import { routingRequestFrom } from './routing-choice.js'
 import { createSessionRouting } from './routing-policy.adapter.js'
 import { USAGE } from './usage.js'
 import { runCli, type CliIo, type CliProvider } from './cli-main.js'
 import { createFileSessionLog, type SessionLog } from './session-log.adapter.js'
+import { isValidSessionId, resolveSessionLogPath, SESSION_ID_PATTERN } from './session-path.js'
+
+export {
+  assertPathInside,
+  isValidSessionId,
+  resolveSessionLogPath,
+  SESSION_ID_PATTERN,
+} from './session-path.js'
 
 /**
  * Composition root for the text session CLI (M1 D4/D6).
@@ -49,17 +62,6 @@ import { createFileSessionLog, type SessionLog } from './session-log.adapter.js'
  */
 
 /**
- * A session id becomes a file name, so only path-safe characters are allowed.
- * The default `randomUUID()` passes; an override that does not is rejected with
- * exit code 2 before any file is touched.
- */
-export const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
-
-export function isValidSessionId(value: string): boolean {
-  return SESSION_ID_PATTERN.test(value)
-}
-
-/**
  * Render an untrusted argument for an error message. It has already failed the
  * pattern, but it can still carry terminal escape sequences; escaping and
  * truncating keeps a rejected value from reaching the terminal raw.
@@ -67,32 +69,6 @@ export function isValidSessionId(value: string): boolean {
 function printable(value: string): string {
   const bounded = value.length > 80 ? `${value.slice(0, 77)}...` : value
   return JSON.stringify(bounded)
-}
-
-/** Reject a resolved path that is the base directory or escapes it. */
-export function assertPathInside(baseDir: string, path: string): void {
-  const base = resolve(baseDir)
-  const target = resolve(path)
-  const relativePath = relative(base, target)
-  if (relativePath === '' || relativePath.startsWith('..') || isAbsolute(relativePath)) {
-    throw new Error(`refusing to write a session log outside "${base}"`)
-  }
-}
-
-/**
- * Resolve the log file for a session id and reject any path that escapes the
- * log directory. The id pattern already makes traversal impossible; this is a
- * defence-in-depth check for the exported helper.
- */
-export function resolveSessionLogPath(logDir: string, sessionId: string): string {
-  if (!isValidSessionId(sessionId)) {
-    throw new Error(`invalid session id "${sessionId}"`)
-  }
-
-  const base = resolve(logDir)
-  const path = resolve(base, `${sessionId}.jsonl`)
-  assertPathInside(base, path)
-  return path
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -114,6 +90,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     'session-id'?: string
     task?: string
     'prompt-date'?: string
+    'no-director'?: boolean
     help?: boolean
   }
 
@@ -132,6 +109,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         'session-id': { type: 'string' },
         task: { type: 'string' },
         'prompt-date': { type: 'string' },
+        'no-director': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
       allowPositionals: false,
@@ -226,6 +204,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 2
   }
   const persona = personaSpecs[0]!
+  const scenarioCopy = scenarioVariant(scenario, locale)
 
   const promptDate = values['prompt-date'] ?? new Date().toISOString().slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(promptDate)) {
@@ -277,6 +256,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   let provider: CliProvider
   let clock: Clock
   let clockMode: 'simulated' | 'wall'
+  let directorWiring: CliDirectorWiring | undefined
   const models: TextModelPort[] = []
 
   if (providerMode === 'live') {
@@ -308,6 +288,25 @@ export async function main(argv: readonly string[]): Promise<number> {
     provider = { kind: 'live', label: models[0]!.label }
     clock = new SystemClock()
     clockMode = 'wall'
+    // V1: one-persona live sessions get the async Fast Director. Two-persona
+    // routing stays provisional jev-central until V4; canned mode stays offline.
+    if (
+      shouldCreateCliDirector({
+        personaCount: personaSpecs.length,
+        disabled: values['no-director'] === true,
+        phases: scenarioCopy.phases,
+      })
+    ) {
+      directorWiring = createCliDirector({
+        apiKey,
+        apiSecret,
+        baseUrl: nonEmptyEnv('LIVEKIT_INFERENCE_URL') ?? LIVEKIT_INFERENCE_DEFAULT_BASE_URL,
+        scenario: scenarioCopy,
+        personas: personaSpecs,
+        eligiblePersonaId: persona.id,
+        locale,
+      })
+    }
   } else {
     for (const _persona of personaSpecs) {
       models.push(createPersonaTextModel(createCannedDemoModel()))
@@ -387,6 +386,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         instructions: prompt.systemMessages.session,
         greetingInstructions: prompt.systemMessages.greeting,
         personaId: persona.id,
+        ...(directorWiring === undefined ? {} : directorWiring),
         ...taskOptions,
       })
 
@@ -424,15 +424,18 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 2
   }
 
-  const rl = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-    terminal: process.stdin.isTTY === true,
-  })
+  let rl: ReturnType<typeof createInterface> | undefined
 
   try {
     await driver.start()
-    const scenarioCopy = scenarioVariant(scenario, locale)
+    // Open stdin only after the greeting. With piped input, creating readline
+    // first lets EOF close the interface while the greeting is still streaming,
+    // so the already-buffered learner lines would never be iterated.
+    rl = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      terminal: process.stdin.isTTY === true,
+    })
     await runCli({
       input: rl,
       io,
@@ -446,10 +449,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         personaName: personaVariant(persona, locale).displayName,
         scenarioId: scenario.id,
         locale,
-        scenarioBrief: {
-          setting: scenarioCopy.setting,
-          learnerRole: scenarioCopy.learnerRole,
-        },
+        scenarioBrief: { setting: scenarioCopy.setting, learnerRole: scenarioCopy.learnerRole },
         ...(multiPersona
           ? {
               personas: personaSpecs.map((personaSpec) => ({
@@ -465,7 +465,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     io.err(`error: ${error instanceof Error ? error.message : String(error)}`)
     return 1
   } finally {
-    rl.close()
+    rl?.close()
     await disposeModels(models, io)
   }
 }

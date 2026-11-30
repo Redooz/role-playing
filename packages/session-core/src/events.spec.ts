@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { ZodType } from 'zod'
 import {
+  directorClosureSchema,
+  directorCueSchema,
+  directorDecisionPayloadSchema,
+  directorFallbackPayloadSchema,
   eventPayloadSchemas,
   isSessionEventName,
   parseSessionEvent,
   personaDeclineReasonSchema,
   policyFailureCauseSchema,
+  responseCancellationReasonSchema,
+  revocationReasonSchema,
+  sessionCompletedPayloadSchema,
   sessionEventNames,
   sessionEventSchema,
+  userYieldReasonSchema,
   type SessionEvent,
   type SessionEventName,
 } from './events.js'
@@ -112,6 +120,21 @@ const payloadCases = {
   'persona.response.cancelled': {
     good: { grantId: GRANT_ID, reason: 'interrupted', partialText: 'Hel' },
     bad: { grantId: GRANT_ID, reason: 'user_was_bored' },
+  },
+  'director.decision': {
+    good: {
+      phase: 'negotiation',
+      cue: 'push_back',
+      cueNote: 'That date is still vague.',
+      closure: 'none',
+      latencyMs: 210,
+      modelId: 'livekit/google/gemma-4-31b-it',
+    },
+    bad: { cue: 'shout', closure: 'none', latencyMs: 210, modelId: 'm' },
+  },
+  'director.fallback': {
+    good: { reason: 'stale_dropped', latencyMs: 12, modelId: 'm' },
+    bad: { reason: 'bored', latencyMs: 12, modelId: 'm' },
   },
   'session.completed': {
     good: {},
@@ -347,5 +370,97 @@ describe('isSessionEventName', () => {
     expect(isSessionEventName('persona.response.chunk')).toBe(true)
     expect(isSessionEventName('turn.closed')).toBe(false)
     expect(isSessionEventName('toString')).toBe(false)
+  })
+})
+
+describe('pinned event vocabularies', () => {
+  it('pins every enum value', () => {
+    expect(revocationReasonSchema.options).toEqual([
+      'completed',
+      'cancelled',
+      'timeout',
+      'interrupted',
+      'user_barge_in',
+      'provider_failure',
+      'session_completed',
+    ])
+    expect(userYieldReasonSchema.options).toEqual([
+      'all_declined',
+      'policy_timeout',
+      'streak_cap',
+      'replacement_failed',
+    ])
+    expect(personaDeclineReasonSchema.options).toEqual([
+      'no_contribution',
+      'pause_would_benefit_user',
+      'no_owner',
+      'self_directed_move',
+      'unresolved_owner',
+      'not_owner',
+    ])
+    expect(policyFailureCauseSchema.options).toEqual(['timeout', 'error'])
+    expect(responseCancellationReasonSchema.options).toEqual([
+      'interrupted',
+      'user_barge_in',
+      'timeout',
+      'provider_failure',
+      'revoked',
+    ])
+    expect(directorCueSchema.options).toEqual([
+      'push_back',
+      'probe',
+      'clarify',
+      'concede',
+      'wrap_up',
+      'neutral',
+    ])
+    expect(directorClosureSchema.options).toEqual(['none', 'wrap_up_next', 'already_closed'])
+  })
+
+  it('allows a natural wrap-up reason and rejects any other', () => {
+    expect(sessionCompletedPayloadSchema.safeParse({}).success).toBe(true)
+    expect(sessionCompletedPayloadSchema.safeParse({ reason: 'wrap_up' }).success).toBe(true)
+    expect(sessionCompletedPayloadSchema.safeParse({ reason: 'manual' }).success).toBe(false)
+  })
+
+  it('pins the director decision and fallback payloads', () => {
+    for (const reason of [
+      'timeout',
+      'provider_error',
+      'invalid_output',
+      'stale_dropped',
+    ] as const) {
+      expect(
+        directorFallbackPayloadSchema.safeParse({ reason, latencyMs: 0, modelId: 'm' }).success,
+      ).toBe(true)
+    }
+    expect(
+      directorFallbackPayloadSchema.safeParse({ reason: 'bored', latencyMs: 0, modelId: 'm' })
+        .success,
+    ).toBe(false)
+    expect(
+      directorDecisionPayloadSchema.safeParse({
+        cue: 'probe',
+        closure: 'none',
+        latencyMs: 0,
+        modelId: 'm',
+      }).success,
+    ).toBe(true)
+    expect(
+      directorDecisionPayloadSchema.safeParse({
+        cue: 'probe',
+        closure: 'none',
+        latencyMs: 0,
+        modelId: '',
+      }).success,
+    ).toBe(false)
+    expect(
+      directorDecisionPayloadSchema.safeParse({
+        cue: 'probe',
+        closure: 'none',
+        latencyMs: -1,
+        modelId: 'm',
+      }).success,
+    ).toBe(false)
   })
 })

@@ -10,8 +10,13 @@ const state = vi.hoisted(() => ({
   createPersonaTextModel: vi.fn(),
   createLiveKit: vi.fn(),
   createCanned: vi.fn(),
+  createDirector: vi.fn(() => ({
+    modelId: 'livekit/google/gemma-4-31b-it',
+    decide: vi.fn(),
+  })),
   closeInterface: vi.fn(),
   lastLogOptions: undefined as unknown,
+  lastDriverOptions: undefined as unknown,
   lastContext: undefined as unknown,
   lastSeed: undefined as unknown,
   lastArbiterResult: undefined as unknown,
@@ -52,6 +57,7 @@ vi.mock('@rp/pipeline', async (importOriginal) => {
     createPersonaTextModel: state.createPersonaTextModel,
     createLiveKitInferenceTextModel: state.createLiveKit,
     createCannedDemoModel: state.createCanned,
+    createLiveKitDirector: state.createDirector,
   }
 })
 
@@ -130,6 +136,7 @@ function configureMocks(): void {
   }))
   state.createPersonaTextModel.mockImplementation((inner: unknown) => inner)
   state.createDriver.mockImplementation((options: unknown) => {
+    state.lastDriverOptions = options
     const driverOptions = options as {
       sessionId: string
       buildContext?: (input: {
@@ -793,6 +800,250 @@ describe('main composition root', () => {
       else Object.defineProperty(process.stdin, 'isTTY', original)
       io.restore()
     }
+  })
+
+  it('reports a driver start failure and never closes an unopened readline', async () => {
+    configureMocks()
+    state.createDriver.mockImplementationOnce(() => ({
+      sessionId: 'start-fail',
+      events: (async function* () {
+        yield* []
+      })(),
+      start: vi.fn(async () => {
+        throw new Error('start broke')
+      }),
+      send: vi.fn(async () => undefined),
+      interrupt: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+    }))
+    const io = captureStreams()
+    try {
+      await expect(main(['--session-id', 'start-fail'])).resolves.toBe(1)
+    } finally {
+      io.restore()
+    }
+    expect(io.err()).toContain('start broke')
+    expect(state.closeInterface).not.toHaveBeenCalled()
+  })
+
+  it('filters non-conversation messages out of the routing context', async () => {
+    configureMocks()
+    setLiveCredentials()
+    process.env['OPENROUTER_API_KEY'] = 'router-key'
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--personas',
+          'manager,peer',
+          '--scenario',
+          'standup-scope-change',
+          '--session-id',
+          'context-filter',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+
+    const options = state.lastDriverOptions as {
+      buildContext: (input: {
+        turnId: string
+        messages: { role: string; content: string; personaId?: string }[]
+      }) => { transcript: unknown[] }
+    }
+    const context = options.buildContext({
+      turnId: 'turn-9',
+      messages: [
+        { role: 'system', content: 'system instructions' },
+        { role: 'assistant', content: 'Hello.', personaId: 'manager' },
+        { role: 'user', content: 'Sam, what is finished?' },
+      ],
+    })
+    expect(context.transcript).toHaveLength(2)
+  })
+
+  it('wires the async Director for a live single-persona phased scenario', async () => {
+    configureMocks()
+    setLiveCredentials()
+    delete process.env['LIVEKIT_INFERENCE_URL']
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--persona',
+          'manager',
+          '--scenario',
+          'request-deadline-extension',
+          '--session-id',
+          'live-director-1',
+          '--prompt-date',
+          '2026-11-08',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+
+    expect(state.createDirector).toHaveBeenCalledWith({
+      apiKey: 'key',
+      apiSecret: 'secret',
+      baseUrl: 'https://agent-gateway.livekit.cloud/v1',
+    })
+    const options = state.lastDriverOptions as {
+      director?: unknown
+      directorPhases: { id: string }[]
+      buildDirectorInput: (context: {
+        messages: { role: 'user' | 'assistant'; content: string }[]
+        phase: { id: string; exitSignal: string } | undefined
+        phases: { id: string; exitSignal: string }[]
+        turnNumber: number
+        maxTurns: number
+      }) => Record<string, unknown>
+    }
+    expect(options.director).toBe(state.createDirector.mock.results[0]?.value)
+    expect(options.directorPhases.map((phase) => phase.id)).toEqual([
+      'opening_pushback',
+      'negotiation',
+      'wrap_up',
+    ])
+
+    const withoutPhase = options.buildDirectorInput({
+      messages: [],
+      phase: undefined,
+      phases: options.directorPhases as never,
+      turnNumber: 2,
+      maxTurns: 8,
+    })
+    expect(withoutPhase).toMatchObject({
+      currentPhase: 'opening_pushback',
+      phases: ['opening_pushback', 'negotiation', 'wrap_up'],
+      recentTurns: [],
+      turnNumber: 2,
+      maxTurns: 8,
+    })
+    expect(withoutPhase).not.toHaveProperty('exitSignal')
+
+    const withPhase = options.buildDirectorInput({
+      messages: [{ role: 'user', content: 'hi' }],
+      phase: options.directorPhases[1] as never,
+      phases: options.directorPhases as never,
+      turnNumber: 3,
+      maxTurns: 8,
+    })
+    expect(withPhase).toMatchObject({
+      currentPhase: 'negotiation',
+      exitSignal: 'The learner offers headline numbers for Friday and a full draft for Monday.',
+      recentTurns: [{ role: 'user', text: 'hi' }],
+    })
+  })
+
+  it('uses LIVEKIT_INFERENCE_URL for the Director when it is set', async () => {
+    configureMocks()
+    setLiveCredentials()
+    process.env['LIVEKIT_INFERENCE_URL'] = 'https://proxy.example/v1'
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--persona',
+          'manager',
+          '--scenario',
+          'request-deadline-extension',
+          '--session-id',
+          'live-director-2',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+    expect(state.createDirector).toHaveBeenCalledWith(
+      expect.objectContaining({ baseUrl: 'https://proxy.example/v1' }),
+    )
+  })
+
+  it('disables the Director with --no-director', async () => {
+    configureMocks()
+    setLiveCredentials()
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--persona',
+          'manager',
+          '--scenario',
+          'request-deadline-extension',
+          '--session-id',
+          'live-director-3',
+          '--no-director',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+    expect(state.createDirector).not.toHaveBeenCalled()
+    expect(state.lastDriverOptions).not.toHaveProperty('director')
+  })
+
+  it('skips the Director for live two-persona sessions', async () => {
+    configureMocks()
+    setLiveCredentials()
+    process.env['OPENROUTER_API_KEY'] = 'router-key'
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--personas',
+          'manager,peer',
+          '--scenario',
+          'standup-scope-change',
+          '--session-id',
+          'live-director-4',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+    expect(state.createDirector).not.toHaveBeenCalled()
+    expect(state.lastDriverOptions).not.toHaveProperty('director')
+  })
+
+  it('skips the Director when the locale variant declares no phases', async () => {
+    configureMocks()
+    setLiveCredentials()
+    const io = captureStreams()
+    try {
+      await expect(
+        main([
+          '--provider',
+          'live',
+          '--lang',
+          'fr',
+          '--locale',
+          'fr',
+          '--persona',
+          'manager',
+          '--scenario',
+          'request-deadline-extension',
+          '--session-id',
+          'live-director-5',
+        ]),
+      ).resolves.toBe(0)
+    } finally {
+      io.restore()
+    }
+    expect(state.createDirector).not.toHaveBeenCalled()
+    expect(state.lastDriverOptions).not.toHaveProperty('director')
   })
 
   function setLiveCredentials(): void {

@@ -66,6 +66,7 @@ function cancellationFor(reason: RevocationReason): ResponseCancellationReason {
 export class MultiPersonaSessionDriver<
   State = unknown,
   Context = unknown,
+  DirectorInput = unknown,
 > implements SessionDriver {
   readonly sessionId: string
   readonly events: AsyncIterable<SessionEvent>
@@ -78,9 +79,11 @@ export class MultiPersonaSessionDriver<
   readonly #personaById: ReadonlyMap<string, PersonaSession>
   readonly #openingPersonaId: string
   readonly #bridge: ArbiterBridge<State, Context>
-  readonly #policy: NonNullable<CreateTextSessionDriverOptions<State, Context>['policy']>
+  readonly #policy: NonNullable<
+    CreateTextSessionDriverOptions<State, Context, DirectorInput>['policy']
+  >
   readonly #buildContext: NonNullable<
-    CreateTextSessionDriverOptions<State, Context>['buildContext']
+    CreateTextSessionDriverOptions<State, Context, DirectorInput>['buildContext']
   >
   readonly #seedSource: () => number
   readonly #requestWindowMs: number
@@ -96,7 +99,7 @@ export class MultiPersonaSessionDriver<
   /** Serializes each start and cancels a turn that has not generated yet. */
   #turns = new TurnLifecycle()
 
-  constructor(options: CreateTextSessionDriverOptions<State, Context>) {
+  constructor(options: CreateTextSessionDriverOptions<State, Context, DirectorInput>) {
     if (options.personaId !== undefined) {
       throw new SessionDriverError('personaId is for single-persona mode; use personas instead')
     }
