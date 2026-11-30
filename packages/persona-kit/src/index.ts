@@ -15,6 +15,14 @@ export type {
   BuiltPersonaPrompt,
   PromptSystemMessage,
 } from './prompt/build.js'
+export {
+  DIRECTOR_CLOSURES,
+  TURN_CUES,
+  renderTurnStageDirection,
+  type DirectorClosure,
+  type TurnCue,
+  type TurnStageDirectionInput,
+} from './prompt/phase-cue.js'
 
 export { managerPersona } from './personas/manager.js'
 export { peerPersona } from './personas/peer.js'

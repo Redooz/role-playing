@@ -48,6 +48,27 @@ export const standupClarifyScenario = defineScenario({
         opensWith: 'Greet your teammate casually and ask what is unclear about the task.',
         situation: 'You are packing up after stand-up when your teammate asks about the ticket.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Understand which part of the task is actually unclear.',
+          resistance:
+            'Do not re-explain the whole ticket; ask the learner to name the unclear part.',
+          exitSignal: 'The learner states the unclear acceptance criterion.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Probe the concrete scope and the handoff boundary.',
+          resistance: 'Push back on vague answers about retries or UI changes.',
+          exitSignal: 'The learner names what is in scope before the demo and what is not.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Align on the next step and close the conversation.',
+          resistance: 'Do not add new work once the boundary is agreed.',
+          exitSignal: 'The learner states the next step and confirms the boundary.',
+        },
+      ],
       scriptedUser: scriptedUser('standup-en', 'en', 'en', [
         "I'm not sure I understood the acceptance criteria for PAY-214. Could you clarify what counts as done?",
         'So a payment that fails twice should be retried automatically, but only before the demo? What should happen after that?',
@@ -94,6 +115,27 @@ export const standupClarifyScenario = defineScenario({
         opensWith: 'Greet your teammate casually and ask what is unclear about the task.',
         situation: 'You are packing up after stand-up when your teammate asks about the ticket.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Understand which part of the task is actually unclear.',
+          resistance:
+            'Do not re-explain the whole ticket; ask the learner to name the unclear part.',
+          exitSignal: 'The learner states the unclear acceptance criterion.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Probe the concrete scope and the handoff boundary.',
+          resistance: 'Push back on vague answers about retries or UI changes.',
+          exitSignal: 'The learner names what is in scope before the demo and what is not.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Align on the next step and close the conversation.',
+          resistance: 'Do not add new work once the boundary is agreed.',
+          exitSignal: 'The learner states the next step and confirms the boundary.',
+        },
+      ],
       scriptedUser: scriptedUser('standup-en-gb', 'en', 'en-GB', [
         "I didn't quite follow the acceptance criteria for PAY-214. Could you clarify what counts as done?",
         'So a payment that fails twice should be retried automatically, but only before the demo? What should happen afterwards?',

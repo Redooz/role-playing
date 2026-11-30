@@ -52,6 +52,26 @@ export const declineMeetingScenario = defineScenario({
         situation:
           'You have called to move tomorrow morning’s meeting and you need an answer today.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Get a clear answer about whether the learner can attend tomorrow morning.',
+          resistance: 'Do not accept a postponement without a concrete alternative.',
+          exitSignal: 'The learner declines clearly and offers an alternative.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Agree who will attend or what update will protect your commitments.',
+          resistance: 'Push back if the alternative is vague or leaves you without an update.',
+          exitSignal: 'The learner names the owner or the update, with a time.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Confirm the alternative and close the call.',
+          resistance: 'Do not leave without a confirmed next step.',
+          exitSignal: 'The learner confirms the owner or update and the timing.',
+        },
+      ],
       scriptedUser: scriptedUser('decline-en', 'en', 'en', [
         "I'm afraid tomorrow at 9 doesn't work for me. Could we look at Thursday instead?",
         'Thursday at 10 is available. I can confirm that in writing today.',
@@ -101,6 +121,26 @@ export const declineMeetingScenario = defineScenario({
         situation:
           'You have called to move tomorrow morning’s meeting and you need an answer today.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Get a clear answer about whether the learner can attend tomorrow morning.',
+          resistance: 'Do not accept a postponement without a concrete alternative.',
+          exitSignal: 'The learner declines clearly and offers an alternative.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Agree who will attend or what update will protect your commitments.',
+          resistance: 'Push back if the alternative is vague or leaves you without an update.',
+          exitSignal: 'The learner names the owner or the update, with a time.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Confirm the alternative and close the call.',
+          resistance: 'Do not leave without a confirmed next step.',
+          exitSignal: 'The learner confirms the owner or update and the timing.',
+        },
+      ],
       scriptedUser: scriptedUser('decline-en-gb', 'en', 'en-GB', [
         "I'm afraid tomorrow at 9 doesn't suit me. Could we look at Thursday instead?",
         'Thursday at 10 is available. I can confirm that in writing today.',

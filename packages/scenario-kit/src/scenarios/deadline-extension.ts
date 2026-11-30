@@ -51,6 +51,27 @@ export const deadlineExtensionScenario = defineScenario({
           'Greet the learner briefly, then ask how the report is coming along ahead of Friday.',
         situation: 'You are checking in on the quarterly report before it is due.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Find out exactly what is still missing and why the Friday deadline is at risk.',
+          resistance:
+            'Do not accept a vague request for more time; ask what is unfinished and how much is left.',
+          exitSignal: 'The learner states the missing figures and the unfinished summary.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Agree a concrete interim deliverable and a new date.',
+          resistance: 'Push back on any promise without a specific deliverable or date.',
+          exitSignal: 'The learner offers headline numbers for Friday and a full draft for Monday.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Confirm the plan and close the conversation.',
+          resistance: 'Do not reopen the deadline once the plan is agreed.',
+          exitSignal: 'The learner repeats the agreed dates and confirms the plan.',
+        },
+      ],
       scriptedUser: scriptedUser('deadline-en', 'en', 'en', [
         "I'm still working on the quarterly report, and I'm worried about the Friday deadline. Could I have two more days?",
         'The sales figures are late, and I still need to write the summary. I could send the headline numbers on Friday and the full draft on Monday.',
@@ -107,6 +128,27 @@ export const deadlineExtensionScenario = defineScenario({
           'Greet the learner briefly, then ask how the report is getting on ahead of Friday.',
         situation: 'You are checking in on the quarterly report before it is due on Friday.',
       },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Find out exactly what is still outstanding and why the Friday deadline is at risk.',
+          resistance:
+            'Do not accept a vague request for more time; ask what is unfinished and how much is left.',
+          exitSignal: 'The learner states the missing figures and the unfinished summary.',
+        },
+        {
+          id: 'negotiation',
+          goal: 'Agree a practical interim deliverable and a revised date.',
+          resistance: 'Push back on any promise without a specific deliverable or date.',
+          exitSignal: 'The learner offers headline figures for Friday and a full draft for Monday.',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Confirm the plan and close the conversation.',
+          resistance: 'Do not reopen the deadline once the plan is agreed.',
+          exitSignal: 'The learner repeats the revised dates and confirms the plan.',
+        },
+      ],
       scriptedUser: scriptedUser('deadline-en-gb', 'en', 'en-GB', [
         "I'm still working on the quarterly report and I'm a little concerned about Friday. Could I have two more days, please?",
         "The sales figures haven't come through yet and I still need to write the summary. I could get the headline figures over to you on Friday and send the full draft on Monday.",
