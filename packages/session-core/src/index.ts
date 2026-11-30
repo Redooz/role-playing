@@ -9,6 +9,7 @@
  */
 
 export * from './arbiter-port.js'
+export * from './director-port.js'
 export * from './driver.js'
 export * from './event-queue.js'
 export * from './events.js'

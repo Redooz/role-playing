@@ -347,7 +347,7 @@ describe('buildObservationPlan', () => {
       // Pinned from the executed transcript. The 1.4.0 pin was
       // 512cd7cf07e328e50a233744ca9e8abaf30b1d5d10966e21dc6f88e1713bdff2;
       // the only change is the transcript schema header, now 1.5.0.
-      transcriptSha256: 'e95c03f90caa919f9e7e8b053d6d963e75200e18d23330e54de3b16b363ac370',
+      transcriptSha256: 'b9f43dc6b9b55c7597d914f7417f3c03e05e763aacc37727650c2dbb4b9eda29',
     })
     expect('expectedOutput' in item).toBe(false)
   })

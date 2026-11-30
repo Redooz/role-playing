@@ -5,6 +5,13 @@ import type {
   SessionArbiterPort,
   TurnContextInput,
 } from './arbiter-port.js'
+import type {
+  SessionDirectorContext,
+  SessionDirectorPhase,
+  SessionDirectorPort,
+  SessionTurnStage,
+} from './director-port.js'
+import { DirectorCoordinator } from './director-coordinator.js'
 import { AsyncEventQueue, DEFAULT_MAX_QUEUED_EVENTS } from './event-queue.js'
 import { SessionClosedError, SessionDriverError } from './errors.js'
 import {
@@ -40,7 +47,11 @@ export { AsyncEventQueue } from './event-queue.js'
  * module-level randomness and makes no random choice in M1.
  */
 
-export interface CreateTextSessionDriverOptions<State = unknown, Context = unknown> {
+export interface CreateTextSessionDriverOptions<
+  State = unknown,
+  Context = unknown,
+  DirectorInput = unknown,
+> {
   /** Minted once per process; never reused across restarts (M1 D3). */
   readonly sessionId: string
   readonly lang: SessionLanguage
@@ -110,6 +121,20 @@ export interface CreateTextSessionDriverOptions<State = unknown, Context = unkno
    * arbiter's `requestWindowMs`. Defaults to 1,500 ms.
    */
   readonly requestWindowMs?: number
+  /**
+   * V1: optional async Fast Director. It runs in the background after a
+   * learner-triggered turn commits; the reply hot path never waits for it.
+   * Absent keeps the M1/M2 driver byte-identical.
+   */
+  readonly director?: SessionDirectorPort<DirectorInput>
+  /** Scenario resistance phases, in order. Required with `director`. */
+  readonly directorPhases?: readonly SessionDirectorPhase[]
+  /** Maps the driver's context to the pure Director input. Required with `director`. */
+  readonly buildDirectorInput?: (context: SessionDirectorContext) => DirectorInput
+  /** Renders the plain-text stage direction appended to post-greeting turns. */
+  readonly renderTurnCue?: (stage: SessionTurnStage) => string
+  /** Turn budget passed to the Director. Defaults to 8. */
+  readonly maxDirectorTurns?: number
 }
 
 export interface SessionDriver {
@@ -128,6 +153,8 @@ export interface SessionDriver {
   interrupt(): Promise<void>
   /** Abort anything in flight, emit `session.completed`, and end the event stream. */
   close(): Promise<void>
+  /** Resolves when the session ends, including a natural Director wrap-up. */
+  readonly completed?: Promise<void>
 }
 
 const DEFAULT_GRANT_TTL_MS = 60_000
@@ -149,15 +176,21 @@ type TurnOutcome = 'committed' | 'interrupted' | 'timeout' | 'provider_failure'
  * Create one text session. With `personas` the multi-persona driver runs; with
  * `model`/`personaId` the single-agent path is unchanged.
  */
-export function createTextSessionDriver<State = unknown, Context = unknown>(
-  options: CreateTextSessionDriverOptions<State, Context>,
-): SessionDriver {
+export function createTextSessionDriver<
+  State = unknown,
+  Context = unknown,
+  DirectorInput = unknown,
+>(options: CreateTextSessionDriverOptions<State, Context, DirectorInput>): SessionDriver {
   return options.personas === undefined
-    ? new TextSessionDriver(options)
-    : new MultiPersonaSessionDriver(options)
+    ? new TextSessionDriver<State, Context, DirectorInput>(options)
+    : new MultiPersonaSessionDriver<State, Context, DirectorInput>(options)
 }
 
-class TextSessionDriver<State = unknown, Context = unknown> implements SessionDriver {
+class TextSessionDriver<
+  State = unknown,
+  Context = unknown,
+  DirectorInput = unknown,
+> implements SessionDriver {
   readonly sessionId: string
   readonly events: AsyncIterable<SessionEvent>
 
@@ -180,7 +213,12 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
   /** True once a greeting has committed; trimming must never drop it. */
   #greetingCommitted = false
 
-  constructor(options: CreateTextSessionDriverOptions<State, Context>) {
+  /** V1 async Director; absent keeps the M1/M2 path unchanged. */
+  readonly #director: DirectorCoordinator<DirectorInput> | undefined
+  readonly completed: Promise<void>
+  #resolveCompleted: () => void = () => undefined
+
+  constructor(options: CreateTextSessionDriverOptions<State, Context, DirectorInput>) {
     if (options.model === undefined) {
       throw new SessionDriverError('the single-persona path requires a model')
     }
@@ -204,6 +242,31 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
       options.maxQueuedEvents ?? DEFAULT_MAX_QUEUED_EVENTS,
     )
     this.events = this.#queue
+
+    if (options.director === undefined) {
+      this.#director = undefined
+    } else {
+      if ((options.directorPhases?.length ?? 0) === 0) {
+        throw new SessionDriverError('a director requires at least one scenario phase')
+      }
+      if (options.buildDirectorInput === undefined || options.renderTurnCue === undefined) {
+        throw new SessionDriverError('a director requires buildDirectorInput and renderTurnCue')
+      }
+      this.#director = new DirectorCoordinator<DirectorInput>({
+        director: options.director,
+        phases: [...(options.directorPhases ?? [])],
+        buildInput: options.buildDirectorInput,
+        renderCue: options.renderTurnCue,
+        maxTurns: options.maxDirectorTurns ?? 8,
+        clock: this.#clock,
+        emit: (type, payload) => this.#emit(type, payload),
+        onComplete: () => this.#completeNaturally(),
+        isClosed: () => this.#closed,
+      })
+    }
+    this.completed = new Promise<void>((resolve) => {
+      this.#resolveCompleted = resolve
+    })
 
     this.#emit('session.started', {
       sessionId: options.sessionId,
@@ -232,6 +295,10 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
     // A new utterance supersedes an in-flight reply: one writer at a time.
     if (this.#active !== undefined) await this.interrupt()
     if (this.#closed) throw new SessionClosedError()
+
+    // The next reply must not wait for a background decision from the previous
+    // turn. Drop the stale update; the new turn uses the state it already has.
+    this.#director?.dropStale()
 
     this.#emit('user.utterance.committed', { text })
     this.#appendMessage({ role: 'user', content: text })
@@ -268,10 +335,12 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
   async close(): Promise<void> {
     if (this.#closing !== undefined) return this.#closing
     this.#closed = true
+    this.#director?.stop()
     this.#closing = (async () => {
       await this.interrupt()
       this.#emit('session.completed', {})
       this.#queue.close()
+      this.#resolveCompleted()
     })()
     return this.#closing
   }
@@ -346,6 +415,7 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
           {
             messages: [
               ...(turn.greeting ? this.#greetingInstructions : this.#instructions),
+              ...(turn.greeting ? [] : this.#stageMessages()),
               ...this.#messages,
             ],
             metadata: {
@@ -470,7 +540,18 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
         ...(usage === undefined ? {} : { usage }),
       })
       this.#appendMessage({ role: 'assistant', content: text })
-      if (turn.greeting) this.#greetingCommitted = true
+      if (turn.greeting) {
+        this.#greetingCommitted = true
+        return
+      }
+      if (this.#director === undefined) return
+
+      if (this.#director.closingTurnDelivered()) {
+        // The closing direction was delivered on this turn; end cleanly.
+        this.#completeNaturally()
+        return
+      }
+      this.#director.schedule(this.#messages, this.#turnCounter)
       return
     }
 
@@ -491,5 +572,21 @@ class TextSessionDriver<State = unknown, Context = unknown> implements SessionDr
       ...(text.length === 0 ? {} : { partialText: text }),
       ...(failureDetail === undefined ? {} : { detail: failureDetail }),
     })
+  }
+
+  /** Stage directive for a post-greeting turn; empty when no Director is wired. */
+  #stageMessages(): TextModelMessage[] {
+    return this.#director?.stageMessages() ?? []
+  }
+
+  /** End a naturally wrapped-up session exactly once. */
+  #completeNaturally(): void {
+    if (this.#closed) return
+    this.#closed = true
+    this.#director?.stop()
+    this.#emit('session.completed', { reason: 'wrap_up' })
+    this.#queue.close()
+    this.#closing = Promise.resolve()
+    this.#resolveCompleted()
   }
 }
