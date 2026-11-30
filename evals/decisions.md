@@ -799,3 +799,52 @@ inside D1/D7 when a deliverable needs it — so review rules stay stable across
 deliverable PRs. `opencode review` still reads `AGENTS.md` from the base branch,
 so no PR can relax the rules it is reviewed against; this update takes effect for
 V1 PRs only after it merges.
+
+### D1 scenario-owned openings (2026-11-30)
+
+**Problem.** `manager.greeting.opensWith` hardcoded "the quarterly report" and
+`peer.greeting.opensWith` hardcoded "the ticket". Both templates rendered the
+persona line ahead of `scenario.opening.situation`, so a live session could
+open on another scenario's topic (the M3d leak).
+
+**Change.** `scenarioOpeningSchema` gains optional `opensWith`; all five
+scenarios populate it in `en`, `en-GB`, `fr` and `fr-CA`. Persona greetings,
+goals and boundaries drop scenario nouns and act as a manner-only fallback.
+`template.ts` and `template-gemma.ts` render
+`scenario.opening.opensWith ?? persona.greeting.opensWith`. Both families bump to
+`m2-prompt-v3` / `m2-prompt-gemma-v3`; persona and scenario data stay at
+`1.0.0`, so frozen G3 tasks keep validating.
+
+**Pre-registration (frozen v2/v5 manifests untouched).**
+
+| Manifest                     | Purpose    | Tasks                      | Gate                                                                     |
+| ---------------------------- | ---------- | -------------------------- | ------------------------------------------------------------------------ |
+| `m2-persona-replay-v3`       | regression | 6 EN/FR tasks × 2 rounds   | byte-identical replay at gemma v3                                        |
+| `m2-persona-scenarios-lk-v6` | regression | 3 English tasks × 5 rounds | every M2 Jev axis at the English-only v5 reading ±0.05; plain text = 1.0 |
+
+The v6 baseline uses the English subset of `m2-persona-scenarios-lk-v5`
+(`persona.consistency` 0.902667, `language.quality` 0.959333, `register.fit`
+0.907333, `response.clarity` 0.933333, `objective.completion` 0.928667), not the
+both-language aggregate.
+
+**Runs at `acae8b8`.**
+
+| Run                          | Trials | Result                                                   |
+| ---------------------------- | ------ | -------------------------------------------------------- |
+| `m0-canned-replay` (re-run)  | 12     | `replay.deterministic_rate` 1, all axes held, `pass^1` 1 |
+| `m2-persona-replay-v3`       | 12     | byte-identical, `pass^1` 1, all invariants pass          |
+| `m2-persona-scenarios-lk-v6` | 15     | `pass^1` 1, `pass^3` 1, 0 provider outages               |
+
+English capability readings: `persona.consistency` 0.919333 (+0.016666),
+`language.quality` 0.960667 (+0.001334), `register.fit` 0.904667 (−0.002666),
+`response.clarity` 0.935333 (+0.002), `objective.completion` 0.931333 (+0.002666),
+`response.plain_text_rate` 1, emoji and Markdown 0, failure rate 0. Every
+guardrail is inside the 0.05 tolerance and all invariants pass.
+
+**Verdict: accepted (regression).** The semantic gate stays provisional on agent
+labels by project choice. The live transcripts show the scenario topic in the
+first persona turn (for example the peer opens on the ticket in
+`clarify-task-in-standup`, while the manager opens on the report only in
+`request-deadline-extension`). No floor, threshold, frozen manifest, baseline or
+golden file changed; `npm run mutation:changed -- --base origin/main` passed
+(`template-gemma.ts` 97.64/98.41, `template.ts` 100/100, `version.ts` 100/100).
