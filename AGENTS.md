@@ -2,42 +2,73 @@
 
 ## What this project is
 
-A voice role-play platform for practising workplace English and French. Several
-AI characters talk with one user in real time. Every change that affects
-behaviour must be checked by evals before it is accepted.
+A voice role-play platform (**RP Lang**) for practising workplace communication,
+built **English-first for MVP** (with French kept schema-ready and gated in V6).
+One or two AI characters talk with one user in real time. Every change that
+affects behaviour must be checked by evals before it is accepted.
 
 **M0** (eval foundation), **M0.1** (self-hosted Langfuse review layer), **M1**
-(single-agent text), **M2** (personas and scenarios), **M3a** (routing replay) and
-**M3b** (multi-agent text) are complete. M3a added offline routing contracts, a
-120-task labelled routing suite, exact replay and a four-arm comparison; no
-routing policy was adopted. M3b added the pure turn arbiter, a two-persona text
-driver, the `det-persona` control arm, the `standup-scope-change` scenario,
-12 tasks per base language and one shadow comparison. The M3b capability target
-was not met: English regressed and French stayed below the MDE. **No routing
-policy is adopted.** The default persona model is LiveKit Gemma
-`google/gemma-4-31b-it`; semantic grading needs OpenRouter, and the Gemma live
-gate needs `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`. There is no audio path yet.
-Do not invent commands, folders or build steps that do not exist.
+(single-agent text), **M2** (personas and scenarios), **M3a** (routing replay),
+**M3b** (multi-agent text), **M3c** (two-sided data and mutation scope), **M3d**
+(routing contract repair; English-only provisional `jev-central` wiring in
+D6/D6.1/D6.2) and **M3e D1** (observability: `persona.declined` reason,
+`turn.user_yielded` cause, `npm run mutation:changed`) are merged in `main`.
+Remaining M3e deliverables (D0, D2–D7) and Architecture Plan v5 are superseded
+by **Architecture Plan v6** and **V1** (natural 1-on-1 conversations and async
+phase Director).
+
+Current executable state: text-only CLI and eval harness. The default persona
+model is LiveKit Inference `google/gemma-4-31b-it`; offline semantic grading
+needs `OPENROUTER_API_KEY`, and live Gemma sessions/evals need
+`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`. English live two-persona CLI sessions
+currently route via provisional `jev-central` (to be replaced by
+`packages/director` in V4); French, single-persona and canned sessions stay on
+`det-persona` / single-speaker. There is no audio path or web UI yet (they start
+in V2). Do not invent commands, folders or build steps that do not exist.
 
 ## Start with the plan
 
-- Read `docs/plans/architecture-plan-v5.md` and the current milestone plan
-  before changing behaviour. `docs/` is git-ignored on purpose; never add it
-  back to git.
-- The source of truth is Notion under the page **Role-Playing**:
-  - Architecture Plan v5 — `40383d257ddf81d183c7c74e2806749a`
-  - M0 Plan: Eval Foundation — `40383d257ddf818eb796e4761f285209`
-  - M0.1 Plan: Langfuse Review Layer — `41183d257ddf81bc9c41e6464a643407`
-  - M1 Plan: Single-Agent Text — `41183d257ddf81ba8e0ffccae64d3e0e`
-  - M2 Plan: Personas and Scenarios — `41283d257ddf8186a092fdf50b9bae4b`
-  - M3a Plan: Routing Replay — `41383d25-7ddf-8140-9066-f73406f10a77`
-  - M3b Plan: Multi-Agent Text — `41583d257ddf811ca1f4d547d9e45968`
+- Read `docs/plans/architecture-plan-v6.md` and the current milestone plan
+  (`docs/plans/v1-plan-natural-1on1-director.md`) before changing behaviour.
+  `docs/` is git-ignored on purpose; never add it back to git.
+- The source of truth is Notion under the page **Role-Playing**
+  (`40383d25-7ddf-817c-8506-c2e7e1172704`):
+  - **Architecture Plan v6** — `42883d25-7ddf-8134-a919-c7b92dc0b41b` (active)
+  - **V1 Plan: Natural 1-on-1 Conversations & Async Phase Director** —
+    `42883d25-7ddf-816a-a669-c02942e8d15b` (current milestone)
+  - Historical / superseded plans:
+    - Architecture Plan v5 (superseded) — `40383d257ddf81d183c7c74e2806749a`
+    - M0 Plan: Eval Foundation — `40383d257ddf818eb796e4761f285209`
+    - M0.1 Plan: Langfuse Review Layer — `41183d257ddf81bc9c41e6464a643407`
+    - M1 Plan: Single-Agent Text — `41183d257ddf81ba8e0ffccae64d3e0e`
+    - M2 Plan: Personas and Scenarios — `41283d257ddf8186a092fdf50b9bae4b`
+    - M3a Plan: Routing Replay — `41383d25-7ddf-8140-9066-f73406f10a77`
+    - M3b Plan: Multi-Agent Text — `41583d257ddf811ca1f4d547d9e45968`
+    - M3c Plan: Two-Sided Data and Routing Tournament —
+      `41883d25-7ddf-81b4-8726-eb9855658379`
+    - M3d Plan: Routing Contract Repair —
+      `42283d25-7ddf-811f-909f-d96e21494c30`
+    - M3e Plan: Natural Conversation and Semantic Routing (superseded after D1)
+      — `42783d25-7ddf-8173-af2e-dbba5bfaa9fd`
 - Local plan copies live in `docs/plans/`. Refresh one with
   `ntn pages get <page-id> > docs/plans/<file>.md`; search with
-  `ntn api /v1/search -d '{"query":"..."}'`.
-- There are no MCP servers configured. Do not add any. Never put a token in a
-  file, log or shell history; `ntn` uses its login session.
-- The one pinned skill is `.agents/skills/typesafe-ai/SKILL.md` (hash in
+  `ntn api /v1/search -X POST -d '{"query":"..."}'`.
+- There are no MCP servers configured in this repo. Do not add any. Never put a
+  token in a file, log or shell history; `ntn` uses its login session.
+- Reading notes & eval skills (apply before changing prompts, thresholds, or
+  evals):
+  - `docs/plans/reading-notes-three-gulfs-and-eval-lifecycle.md` and
+    `.agents/skills/eval-diagnosis/SKILL.md` (Three Gulfs + Analyse → Measure →
+    Improve)
+  - `docs/plans/reading-notes-decision-model-evals.md` and
+    `.agents/skills/grader-calibration/SKILL.md` (code-first graders,
+    agreement vs. probability calibration, no arbitrary threshold tuning)
+  - `docs/plans/reading-notes-pass-k.md` and
+    `.agents/skills/pass-k-reliability/SKILL.md` (per-task `pass^1` + `pass^k`,
+    variance vs. quality diagnosis)
+  - `docs/plans/reading-notes-first-response.md` (separate `pickup → first word`
+    4-span metric, Bucket A greeting pack vs. Bucket B session pack isolation)
+- The pinned TypeSafe skill is `.agents/skills/typesafe-ai/SKILL.md` (hash in
   `skills-lock.json`); use it for Jev question design.
 
 ## Commands
@@ -53,7 +84,8 @@ npm run test:bench       # wall-time measurements, never the PR gate
 LATENCY_PROVIDER=livekit LATENCY_MODEL=google/gemma-4-31b-it npm run test:bench -- tools/agent-harness-bench/src/session-latency.bench.spec.ts
 RUN_M3A_TIMING=1 npm run test:bench -- tools/routing-bench/src/routing-timing.bench.spec.ts
 RUN_M3A_COMPARISON=1 node --env-file-if-exists=.env tools/routing-bench/src/compare.ts
-npm run mutation         # Stryker + per-package floor check; not a PR gate
+npm run mutation         # full Stryker + per-package floor check; close-out gate only
+npm run mutation:changed # per-layer Stryker check on changed files (optional: -- --base <ref>)
 
 # One test file or one package
 npx vitest run --project unit packages/session-core/src/driver.spec.ts
@@ -64,7 +96,10 @@ npm run chat -- --provider canned
 npm run chat -- --provider live --lang fr --persona manager --scenario request-deadline-extension
 npm run chat -- --provider canned --locale en-GB   # locale variant probe
 npm run chat -- --provider canned --personas manager,peer --scenario standup-scope-change
-npm run eval:m3b-shadow   # eval-only shadow records + summary; no adoption
+npm run eval:m3b-shadow   # historical M3b eval-only shadow records + summary
+npm run eval:m3d-cal-en   # historical M3d offline English calibration comparison
+npm run eval:m3d-cal-fr   # historical M3d offline French calibration comparison
+npm run eval:m3d-d4       # historical M3d offline holdout comparison
 npm run bench:m3b-timing  # reducer timing spike; not the PR gate
 
 npm run validate:tasks   # task/golden validator (gate G3)
@@ -99,9 +134,11 @@ validator and Jev-canary jobs. The canary is skipped when
 
 - `packages/shared` — clock, seeded RNG, canonical JSON, transcript sink, BCP 47
   locale helpers and the pure plain-text speech filter.
-- `packages/session-core` — event/grant/transcript schemas, runtime guards, the
-  `SessionDriver` port with greeting/locale support, and append-only session-log
-  codec. This is the product seam; keep it transport- and provider-agnostic.
+- `packages/session-core` — event/grant/transcript schemas (schema `1.5.0`,
+  including `persona.declined` reasons and `turn.user_yielded` causes), runtime
+  guards, the `SessionDriver` port with greeting/locale support, and append-only
+  session-log codec. This is the product seam; keep it transport- and
+  provider-agnostic.
 - `packages/scenario-kit` — versioned `ScenarioSpec`/`ScriptedUserSpec` data with
   `en`, `fr`, `en-GB` and `fr-CA` variants.
 - `packages/persona-kit` — versioned `PersonaSpec` data, three personas with
@@ -111,12 +148,12 @@ validator and Jev-canary jobs. The canary is skipped when
   and the streaming plain-text decorator. Base URLs are constructor options;
   the composition roots read `GROQ_BASE_URL`, `OPENROUTER_BASE_URL` and
   `LIVEKIT_INFERENCE_URL` from the environment.
-- `packages/routing-policy` — M3a offline routing contracts, deterministic
-  arms, central-answer validation and decision assembly. Pure functions, no
-  provider imports.
-- `packages/turn-arbiter` — M3b pure reducer for request windows, grants,
-  ranking, expiry, interjection, partials, the recovery matrix and the streak
-  cap. It has no clock, RNG, provider or session import.
+- `packages/routing-policy` — legacy M3a–M3d offline/live routing contracts,
+  deterministic arms, central-answer validation and decision assembly. Kept for
+  historical replay; superseded on the live path by `packages/director` in V1/V4.
+- `packages/turn-arbiter` — pure 0%-NLP concurrency reducer for request windows,
+  grants, ranking, expiry, interjection, partials, the recovery matrix and the
+  streak cap. It has no clock, RNG, provider or session import.
 - `packages/eval-harness` — task workflow, Jev axial grader, replay and live
   session runners, routing replay/comparison and matrix aggregation, shadow
   records, the turn-taking code grader, `pass^k`, verdicts, budgets, and the
@@ -182,11 +219,14 @@ intentional `.gitkeep` placeholders. Do not fill them with speculative code.
 - The eval CLI refuses to overwrite `evals/results/<runId>/`; pass
   `--results-root <dir>` to keep a second run of the same manifest. `runId` is
   the manifest's suite id, not a unique run id.
-- For new app actions, Architecture Plan §1.5 requires
-  `domain/{ports,usecases}` plus `adapters/{inbound,outbound}`, an optional
-  `mappers/` folder, and one composition root. Never add `services/`,
-  `features/`, `application/`, or `*.service.ts`. Libraries expose plain
-  functions and ports, not controllers or handlers.
+- **Pragmatic ports-and-adapters (Architecture Plan v6 §3.2):** Core libraries
+  (`session-core`, `turn-arbiter`, `director`, `persona-kit`, `scenario-kit`)
+  stay pure and I/O-free, exposing plain functions, Zod schemas and small
+  structural ports. Apps use thin, readable vertical slices wired in one
+  composition root (`main.ts`): add a dedicated use-case module only when an
+  action has real orchestration logic; never add pass-through
+  controller/handler/mapper ceremony for identical shapes, and never add
+  `services/` god-classes or `*.service.ts`.
 
 ## Eval vocabulary
 
@@ -241,22 +281,28 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
 - **Export never changes a verdict.** Export is opt-in (`LANGFUSE_ENABLED=true`)
   and runs after `result.json`, transcripts and `grades.jsonl` are written.
   `--require-export` exits 3 after artifacts; self-hosted only, never Cloud.
-- **Fixed models.** Persona replies use LiveKit Inference
+- **Fixed models (v6).** Persona replies use LiveKit Inference
   `google/gemma-4-31b-it` with the `gemma` prompt family and stream as plain
   text; do not use JSON mode for speech. `apps/cli/src/main.ts` and the accepted
-  `*-lk` baselines are the executable truth here; some adapter comments still
-  describe Groq as the product path and are stale. Groq `openai/gpt-oss-20b` is
-  the historical pinned path: its manifests and results stay as reference but no
-  longer drive the product default. Semantic grading uses Jev pinned to
-  `typesafe/jev-1.14` (never `jev-latest`) through OpenRouter; a ChatGPT
-  subscription cannot be used at runtime. The async reviewer
-  (`anthropic/claude-haiku-5.5`) and live STT
-  (`Azure MAI-Transcribe-2-Streaming`) are plan-level choices, not code yet.
-  `openrouter/openai/gpt-oss-safeguard-20b` is a retired probe. The `gemma`
+  `*-lk` baselines are the executable truth here; Groq `openai/gpt-oss-20b` is
+  the historical pinned path (reference only, retired from the product path).
+  Offline semantic grading uses Jev pinned to `typesafe/jev-1.14` (never
+  `jev-latest`) through OpenRouter; under v6 Jev is **offline evals only**
+  (never on the voice hot path or user-facing coaching; current English
+  two-persona CLI still uses provisional `jev-central` until V4 replaces it
+  with `packages/director`). Plan-level v6 choices (not code yet): GA
+  word-confidence streaming STT (Deepgram Nova-3 / AssemblyAI via LiveKit
+  Inference), low-latency streaming TTS (Cartesia Sonic / ElevenLabs via LiveKit
+  Inference), single strong async post-session reviewer, and Fast Director
+  behind `DirectorPort` (provisional co-located small non-reasoning LLM).
+  `openrouter/openai/gpt-oss-safeguard-20b` and Azure
+  `MAI-Transcribe-2-Streaming` are retired from the product path. The `gemma`
   semantic gate is provisional on agent labels by project choice; only blind
   human double-labelling could make it `stable`.
-- **Separate English and French data.** Passing in one language does not count
-  for the other. Audio work does not start before M5.
+- **English-first MVP; separate language data.** MVP milestones (V1–V5) are
+  English-first. Keep existing French tasks/variants valid and unbroken, but
+  French adoption gates wait for V6. Passing in English never counts as passing
+  in French. Audio work starts in **V2** (1-on-1 Voice Web MVP).
 - **Locale is not a language.** Keep `lang: 'en' | 'fr'` for routing, task paths
   and Jev. `locale` is a canonical BCP 47 tag (`en`, `fr`, `en-GB`, `fr-CA`); use
   `en-GB`, never `en-UK`. A missing locale variant is a hard error, never a
@@ -265,15 +311,16 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   `createPersonaTextModel`. The prompt asks for plain text, the streaming hook
   removes Markdown and emoji, and the `response.plain_text` invariant proves it.
   Empty-after-filtering is a policy violation, not an outage and not a pass.
-- **Current code is two-speaker text.** M3b supports two personas in one text
-  session (`manager` and `peer`) with one grant at a time. M3a routing is offline
-  and **no routing policy is adopted**; `det-persona` is a control arm. Do not
-  add a third speaker, audio, extraction or production routing before the
-  relevant milestone. The client persona can still run single-persona.
-- **M3b evidence is a finding, not an adoption.** The English capability target
-  regressed and the French target stayed below the MDE. Report that result; do
-  not rerun until a favourable result appears, lower the MDE, or promote a
-  shadow arm.
+- **Unified engine, 1-on-1 fast path.** 1-persona sessions are the primary MVP
+  experience (0 ms hot-path routing; async background phase Director added in
+  V1). Two-persona text sessions currently run provisional `jev-central` in
+  English (`det-persona` in French/canned) with `turn-arbiter` enforcing one
+  grant at a time. Do not add 2-persona sync routing changes in V1 (deferred to
+  V4), audio before V2, post-session feedback before V3, or a third speaker
+  before V6.
+- **Historical M3b–M3d evidence stands as recorded.** Do not edit frozen
+  manifests, baselines, golden files or historical decision rows to rewrite
+  past results; append new rows in `evals/decisions.md` instead.
 
 ## Trial isolation: current state
 
@@ -308,12 +355,21 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   baseline. Record a new baseline only with `npm run mutation:record` after a
   clean `npm run mutation`; a package with mutants but no recorded floor fails
   the gate.
+- **Mutation scope (v6 §8.2):** Strict mutation floors remain mandatory on
+  safety-critical core state machines (`packages/turn-arbiter` and
+  `packages/session-core`, including leases, barge-in cancellation and
+  played-audio truncation). Existing recorded floors in
+  `evals/baselines/m1-mutation.json` are never lowered silently. New V2+
+  app/glue packages (`apps/web`, `apps/api`, `apps/orchestrator`,
+  `packages/feedback-worker`, `packages/db`) and new eval tooling are verified
+  by fast unit/integration tests and evals rather than added to Stryker floors.
 - **Run mutation for a layer's diff, not the whole tree.** Use
   `npm run mutation:changed` (optionally
-  `npm run mutation:changed -- --base <ref>`) after a layer's code changes. It
-  mutates only changed `packages/*/src` and `tools/*/src` files and compares each
-  file with its recorded per-file floor. The full `npm run mutation` is the
-  close-out/scheduled gate; it is not the per-layer loop.
+  `npm run mutation:changed -- --base <ref>`) after changing files currently
+  covered by `stryker.config.json`. It mutates only changed `packages/*/src`
+  and `tools/*/src` files and compares each file with its recorded per-file
+  floor. The full `npm run mutation` is the close-out/scheduled gate; it is not
+  the per-layer loop.
 - A run writes `manifest.json`, `manifest.sha256`, `result.json`, `transcripts/`,
   `grades.jsonl` and `langfuse.json`. `grades.jsonl` is the raw per-trial grade
   copy; `export-run` re-exports a finished run without re-running the model.
@@ -357,13 +413,13 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   that deserved a module. Ask for the split before approving. When a function
   sequences a feature, ask where its coordinator is and whether every step has a
   name; a coordinator that also implements a rule is two jobs in one body.
-- **The agent never merges.** On M3b, use one stacked PR per deliverable
-  (`feat/m3b-d<N>-<slug>`, via the `gh stack` extension), one automated review,
-  then stop for explicit user approval before the next layer. Do not close or
-  reopen a PR to get another review. Do not run `gh stack merge` or
-  `gh pr merge`; the user merges every layer and the final stack. Approval starts
-  the next layer only and is not merge permission. Silence is not approval. Put
-  `AGENTS.md` changes in D1 or D7 so review rules stay stable.
+- **The agent never merges.** For V1 (and subsequent milestones), use one small
+  PR per deliverable (`feat/v1-d<N>-<slug>`), one automated review, then stop
+  for explicit user approval before the next layer. Do not close or reopen a PR
+  to get another review. Do not run `gh stack merge` or `gh pr merge`; the user
+  merges every PR. Approval starts the next layer only and is not merge
+  permission. Silence is not approval. Update `AGENTS.md` once per milestone
+  kickoff or close-out so review rules stay stable across deliverable PRs.
 - The `opencode review` workflow reviews a PR against `AGENTS.md` from the base
   branch, so a PR cannot relax its own review rules; changes to this file take
   effect after merge.
