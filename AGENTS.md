@@ -219,12 +219,15 @@ intentional `.gitkeep` placeholders. Do not fill them with speculative code.
 - The eval CLI refuses to overwrite `evals/results/<runId>/`; pass
   `--results-root <dir>` to keep a second run of the same manifest. `runId` is
   the manifest's suite id, not a unique run id.
-- **Pragmatic ports-and-adapters (Architecture Plan v6 §3.2):** Core libraries
-  (`session-core`, `turn-arbiter`, `director`, `persona-kit`, `scenario-kit`)
-  stay pure and I/O-free, exposing plain functions, Zod schemas and small
-  structural ports. Apps use thin, readable vertical slices wired in one
-  composition root (`main.ts`): add a dedicated use-case module only when an
-  action has real orchestration logic; never add pass-through
+- **Pragmatic ports-and-adapters (Architecture Plan v6 §3.2, replacing v5 §1.5):**
+  Core libraries (`session-core`, `turn-arbiter`, `director`, `persona-kit`,
+  `scenario-kit`) stay pure and I/O-free, exposing plain functions, Zod schemas
+  and small structural ports. Apps keep the ports-and-adapters boundary —
+  inbound adapters (routes, CLI, session runner) and outbound adapters
+  (providers, transcript sink, DB, LiveKit) behind ports — and wire them in one
+  composition root (`main.ts`). Use thin, readable vertical slices rather than
+  five mandatory files per endpoint: add a dedicated use-case module only when
+  an action has real orchestration logic; never add pass-through
   controller/handler/mapper ceremony for identical shapes, and never add
   `services/` god-classes or `*.service.ts`.
 
@@ -300,9 +303,11 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   semantic gate is provisional on agent labels by project choice; only blind
   human double-labelling could make it `stable`.
 - **English-first MVP; separate language data.** MVP milestones (V1–V5) are
-  English-first. Keep existing French tasks/variants valid and unbroken, but
-  French adoption gates wait for V6. Passing in English never counts as passing
-  in French. Audio work starts in **V2** (1-on-1 Voice Web MVP).
+  English-first. Keep existing French tasks/variants valid and unbroken. French
+  adoption gates stay active; they are deferred to V6 for MVP scope by the
+  explicit governance decision recorded in `evals/decisions.md`. Passing in
+  English never counts as passing in French. Audio work starts in **V2** (1-on-1
+  Voice Web MVP).
 - **Locale is not a language.** Keep `lang: 'en' | 'fr'` for routing, task paths
   and Jev. `locale` is a canonical BCP 47 tag (`en`, `fr`, `en-GB`, `fr-CA`); use
   `en-GB`, never `en-UK`. A missing locale variant is a hard error, never a
@@ -320,7 +325,9 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   before V6.
 - **Historical M3b–M3d evidence stands as recorded.** Do not edit frozen
   manifests, baselines, golden files or historical decision rows to rewrite
-  past results; append new rows in `evals/decisions.md` instead.
+  past results; append new rows in `evals/decisions.md` instead. Report a
+  recorded result as it stands: do not rerun until a favourable result appears,
+  lower the MDE, or promote a shadow arm.
 
 ## Trial isolation: current state
 
@@ -359,7 +366,8 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   safety-critical core state machines (`packages/turn-arbiter` and
   `packages/session-core`, including leases, barge-in cancellation and
   played-audio truncation). Existing recorded floors in
-  `evals/baselines/m1-mutation.json` are never lowered silently. New V2+
+  `evals/baselines/m1-mutation.json` are never lowered, in any circumstance.
+  New V2+
   app/glue packages (`apps/web`, `apps/api`, `apps/orchestrator`,
   `packages/feedback-worker`, `packages/db`) and new eval tooling are verified
   by fast unit/integration tests and evals rather than added to Stryker floors.
@@ -419,7 +427,9 @@ test uses a local server, and Groq/OpenRouter use injected `fetch`).
   to get another review. Do not run `gh stack merge` or `gh pr merge`; the user
   merges every PR. Approval starts the next layer only and is not merge
   permission. Silence is not approval. Update `AGENTS.md` once per milestone
-  kickoff or close-out so review rules stay stable across deliverable PRs.
+  kickoff or close-out — in its own docs PR at kickoff (this milestone's kickoff
+  update is PR #48) or inside D1/D7 when a deliverable needs it — so review
+  rules stay stable across deliverable PRs.
 - The `opencode review` workflow reviews a PR against `AGENTS.md` from the base
   branch, so a PR cannot relax its own review rules; changes to this file take
   effect after merge.

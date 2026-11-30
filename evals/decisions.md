@@ -765,3 +765,37 @@ baseline, manifest or task changes.
 deadline from a provider error after the fact. Adding the cause to the event
 payload is a shared event-schema change and is left for its own branch rather
 than folded into this latency fix.
+
+## V1 implementation
+
+### V1 kickoff governance (2026-11-30)
+
+PR #48 syncs `AGENTS.md` to Architecture Plan v6 and the V1 milestone. Three
+governance choices in that update are decisions, not eval results, so they are
+recorded here before any V1 run depends on them. No floor, threshold, baseline,
+manifest, golden file or historical row is changed.
+
+**English-first MVP scope (French adoption gates deferred to V6).** V1–V5 are
+English-first. Existing French tasks and variants stay valid and unbroken, and a
+passing English result never counts as a passing French result. French adoption
+gates are not dropped: they stay active and are deferred to V6 for MVP scope by
+this decision. Rationale is the v6/V1 plan, not a measurement: the MVP scope is
+English, and building French adoption gates before the English voice path exists
+would gate on behaviour that does not yet run.
+
+**Pragmatic ports-and-adapters (v6 §3.2 replaces v5 §1.5).** Core libraries
+(`session-core`, `turn-arbiter`, `director`, `persona-kit`, `scenario-kit`) stay
+pure and I/O-free. Apps keep the ports-and-adapters boundary (inbound and
+outbound adapters behind ports, one composition root) but drop the mandatory
+five-files-per-endpoint layout: a dedicated use-case module is added only when an
+action has real orchestration logic. `services/` god-classes, generic base
+repositories and uncalled interfaces stay forbidden. This adopts v6 §3.2 as the
+active structural contract; the review gate keeps requiring the port/adapter
+boundary and one composition root.
+
+**Milestone-kickoff `AGENTS.md` updates.** `AGENTS.md` updates land once per
+milestone kickoff or close-out — in their own docs PR at kickoff (this one) or
+inside D1/D7 when a deliverable needs it — so review rules stay stable across
+deliverable PRs. `opencode review` still reads `AGENTS.md` from the base branch,
+so no PR can relax the rules it is reviewed against; this update takes effect for
+V1 PRs only after it merges.
