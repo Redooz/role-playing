@@ -21,6 +21,58 @@ describe('scenario data', () => {
     }
   })
 
+  it('populates the three V1 English arcs and leaves other variants optional', () => {
+    const arcIds = new Set([
+      'request-deadline-extension',
+      'decline-meeting-invitation',
+      'clarify-task-in-standup',
+    ])
+    for (const scenario of SCENARIOS) {
+      for (const [locale, variant] of Object.entries(scenario.variants)) {
+        if (arcIds.has(scenario.id) && (locale === 'en' || locale === 'en-GB')) {
+          expect(variant.phases?.map((phase) => phase.id)).toEqual([
+            'opening_pushback',
+            'negotiation',
+            'wrap_up',
+          ])
+        } else {
+          expect(variant.phases).toBeUndefined()
+        }
+      }
+    }
+  })
+
+  it('rejects duplicate phase ids in a phase arc', () => {
+    const scenario = scenarioById('request-deadline-extension')
+    const en = scenario.variants['en']!
+    const broken = {
+      ...scenario,
+      variants: {
+        ...scenario.variants,
+        en: {
+          ...en,
+          phases: en.phases!.map((phase, index) =>
+            index === 1 ? { ...phase, id: 'opening_pushback' } : phase,
+          ),
+        },
+      },
+    }
+    expect(() => defineScenario(broken)).toThrow(/duplicate phase id/u)
+  })
+
+  it('rejects a phase arc outside the two-to-three phase range', () => {
+    const scenario = scenarioById('request-deadline-extension')
+    const en = scenario.variants['en']!
+    const broken = {
+      ...scenario,
+      variants: {
+        ...scenario.variants,
+        en: { ...en, phases: [en.phases![0]] },
+      },
+    }
+    expect(() => defineScenario(broken)).toThrow()
+  })
+
   it('keeps one persona in the M2 scenarios and two in the M3b/M3c scenarios', () => {
     const twoPersonaIds = new Set(['standup-scope-change', 'post-demo-handover'])
     const singlePersona = SCENARIOS.filter((scenario) => !twoPersonaIds.has(scenario.id))

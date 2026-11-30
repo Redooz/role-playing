@@ -211,6 +211,10 @@ describe('main composition root', () => {
             personaName: 'Katherine Brooks',
             scenarioId: 'request-deadline-extension',
             locale: 'en',
+            scenarioBrief: {
+              setting: 'A one-to-one progress check on a quarterly report due on Friday.',
+              learnerRole: 'A junior analyst who reports to the manager.',
+            },
           },
         }),
       )

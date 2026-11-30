@@ -42,6 +42,25 @@ export const objectiveSchema = z.strictObject({
 
 export type ScenarioObjective = z.infer<typeof objectiveSchema>
 
+/**
+ * One resistance phase of a scenario (V1 D2).
+ *
+ * Phases are optional so frozen M2 scenarios stay valid without a data
+ * migration. When present, ids must be unique and the arc advances in order.
+ */
+export const scenarioPhaseSchema = z.strictObject({
+  /** Stable phase id, for example `opening_pushback`, `negotiation` or `wrap_up`. */
+  id: z.string().min(1),
+  /** What the persona is trying to get from the learner in this phase. */
+  goal: z.string().min(1),
+  /** How the persona pushes back before conceding. */
+  resistance: z.string().min(1),
+  /** Plain-English condition that lets the arc advance to the next phase. */
+  exitSignal: z.string().min(1),
+})
+
+export type ScenarioPhase = z.infer<typeof scenarioPhaseSchema>
+
 export const scriptedUserTurnSchema = z.strictObject({
   /** A learner utterance, written in the variant's language and locale. */
   text: z.string().min(1),
@@ -123,6 +142,10 @@ export const scenarioVariantSchema = z
     facts: z.array(z.string().min(1)).min(1),
     objectives: z.array(objectiveSchema).min(1),
     opening: scenarioOpeningSchema,
+    /**
+     * Optional resistance arc. Omitted preserves the flat M2 scenario.
+     */
+    phases: z.array(scenarioPhaseSchema).min(2).max(3).optional(),
     scriptedUser: scriptedUserSchema,
     successCriteria: z.array(z.string().min(1)).min(1),
   })
@@ -152,6 +175,20 @@ export const scenarioVariantSchema = z
         })
       }
       personaIds.add(personaId)
+    }
+
+    if (variant.phases !== undefined) {
+      const phaseIds = new Set<string>()
+      for (const [index, phase] of variant.phases.entries()) {
+        if (phaseIds.has(phase.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['phases', index, 'id'],
+            message: `duplicate phase id "${phase.id}"`,
+          })
+        }
+        phaseIds.add(phase.id)
+      }
     }
 
     const covered = new Set<string>()

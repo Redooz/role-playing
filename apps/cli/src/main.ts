@@ -15,7 +15,7 @@ import {
   personaVariant,
 } from '@rp/persona-kit'
 import { createJevClient, createJevRoutingJudge } from '@rp/eval-harness'
-import { scenarioById } from '@rp/scenario-kit'
+import { scenarioById, scenarioVariant } from '@rp/scenario-kit'
 import { INITIAL_ARBITER_STATE, parseTurnArbiterConfig, reduce } from '@rp/turn-arbiter'
 import {
   TRANSCRIPT_SCHEMA_VERSION,
@@ -432,6 +432,7 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   try {
     await driver.start()
+    const scenarioCopy = scenarioVariant(scenario, locale)
     await runCli({
       input: rl,
       io,
@@ -445,6 +446,10 @@ export async function main(argv: readonly string[]): Promise<number> {
         personaName: personaVariant(persona, locale).displayName,
         scenarioId: scenario.id,
         locale,
+        scenarioBrief: {
+          setting: scenarioCopy.setting,
+          learnerRole: scenarioCopy.learnerRole,
+        },
         ...(multiPersona
           ? {
               personas: personaSpecs.map((personaSpec) => ({

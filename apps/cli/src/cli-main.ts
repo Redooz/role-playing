@@ -46,6 +46,11 @@ export interface CliSelection {
   readonly personaName: string
   readonly scenarioId: string
   readonly locale: string
+  /** Two-line scenario brief printed once at startup. */
+  readonly scenarioBrief?: {
+    readonly setting: string
+    readonly learnerRole: string
+  }
   /** Present only in multi-persona mode; the first entry is the opening persona. */
   readonly personas?: readonly CliPersona[]
 }
@@ -99,11 +104,16 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   if (multiPersona && options.routingLabel !== undefined) {
     io.out(`routing: ${options.routingLabel}`)
   }
+  if (options.selection?.scenarioBrief !== undefined) {
+    io.out(`setting: ${options.selection.scenarioBrief.setting}`)
+    io.out(`your role: ${options.selection.scenarioBrief.learnerRole}`)
+  }
   if (options.logPath !== undefined) io.out(`log: ${options.logPath}`)
   io.out('type /help for commands')
 
   let lineOpen = false
   let logFailed = false
+  let closed = false
   const grantPersonas = new Map<string, string>()
 
   const speakerPrefix = (grantId: string): string => {
@@ -157,6 +167,10 @@ export async function runCli(options: RunCliOptions): Promise<void> {
           io.write('\n')
           lineOpen = false
         }
+        if (!closed) io.out('[session wrapped up]')
+        break
+      case 'turn.user_yielded':
+        io.out(yieldLabel(event))
         break
       default:
         break
@@ -180,15 +194,14 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   })()
 
   const pending = new Set<Promise<void>>()
-  let closed = false
 
   for await (const raw of input) {
     const line = raw.replace(/\r$/, '')
     if (line.trim() === '') continue
 
     if (line === '/quit') {
-      await driver.close()
       closed = true
+      await driver.close()
       break
     }
 
@@ -225,7 +238,10 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   }
 
   await Promise.all([...pending])
-  if (!closed) await driver.close()
+  if (!closed) {
+    closed = true
+    await driver.close()
+  }
   await consumer
 }
 
@@ -241,6 +257,22 @@ function cancelledLabel(event: SessionEventOf<'persona.response.cancelled'>): st
       return '[cancelled: user barge-in]'
     case 'revoked':
       return '[cancelled: grant revoked]'
+  }
+}
+
+/** Quiet status line for a turn handed back to the learner. */
+function yieldLabel(event: SessionEventOf<'turn.user_yielded'>): string {
+  switch (event.payload.reason) {
+    case 'all_declined':
+      return '[no reply: all personas declined]'
+    case 'policy_timeout':
+      return event.payload.cause === 'error'
+        ? '[no reply: routing failed]'
+        : '[no reply: routing timed out]'
+    case 'streak_cap':
+      return '[no reply: turn limit reached]'
+    case 'replacement_failed':
+      return '[no reply: replacement failed]'
   }
 }
 
@@ -291,6 +323,9 @@ async function printReplay(
         )
         break
       }
+      case 'turn.user_yielded':
+        io.out(yieldLabel(event))
+        break
       case 'session.completed':
         io.out('session completed')
         break

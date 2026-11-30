@@ -1383,4 +1383,104 @@ describe('replay labels from the saved header', () => {
     expect(io.text()).toContain('[manager] Hello')
     expect(io.text()).toContain('[peer] Hi')
   })
+
+  it('prints the scenario brief once at startup', async () => {
+    const io = captureIo()
+
+    await runCli({
+      input: linesOf('/quit'),
+      io: io.io,
+      driver: driverWith(scriptedModel(['unused'])),
+      provider: { kind: 'canned', label: 'canned/demo' },
+      selection: {
+        personaId: 'manager',
+        personaName: 'Katherine Brooks',
+        scenarioId: 'request-deadline-extension',
+        locale: 'en',
+        scenarioBrief: {
+          setting: 'A one-to-one progress check on a quarterly report due on Friday.',
+          learnerRole: 'A junior analyst who reports to the manager.',
+        },
+      },
+    })
+
+    expect(io.text()).toContain(
+      'setting: A one-to-one progress check on a quarterly report due on Friday.\n',
+    )
+    expect(io.text()).toContain('your role: A junior analyst who reports to the manager.\n')
+  })
+
+  it('renders every turn yield reason as a quiet status line', async () => {
+    const reasons = [
+      [{ reason: 'all_declined' }, '[no reply: all personas declined]'],
+      [{ reason: 'policy_timeout' }, '[no reply: routing timed out]'],
+      [{ reason: 'policy_timeout', cause: 'error' }, '[no reply: routing failed]'],
+      [{ reason: 'streak_cap' }, '[no reply: turn limit reached]'],
+      [{ reason: 'replacement_failed' }, '[no reply: replacement failed]'],
+    ] as const
+
+    for (const [payload, label] of reasons) {
+      const io = captureIo()
+      const driver: SessionDriver = {
+        sessionId: 'fake',
+        events: (async function* () {
+          yield { type: 'turn.user_yielded', payload } as SessionEvent
+          yield { type: 'session.completed', payload: {} }
+        })() as AsyncIterable<SessionEvent>,
+        async start() {},
+        async send() {},
+        async interrupt() {},
+        async close() {},
+      }
+
+      await runCli({
+        input: linesOf('/quit'),
+        io: io.io,
+        driver,
+        provider: { kind: 'canned', label: 'canned/demo' },
+      })
+
+      expect(io.text(), label).toContain(label)
+    }
+  })
+
+  it('announces a natural wrap-up but not a manual close', async () => {
+    const io = captureIo()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const driver: SessionDriver = {
+      sessionId: 'fake',
+      events: (async function* () {
+        yield { type: 'session.completed', payload: {} }
+        release()
+      })() as AsyncIterable<SessionEvent>,
+      async start() {},
+      async send() {},
+      async interrupt() {},
+      async close() {},
+    }
+
+    await runCli({
+      input: (async function* () {
+        yield 'hello'
+        await gate
+      })(),
+      io: io.io,
+      driver,
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+
+    expect(io.text()).toContain('[session wrapped up]')
+
+    const manual = captureIo()
+    await runCli({
+      input: linesOf('/quit'),
+      io: manual.io,
+      driver: driverWith(scriptedModel(['unused'])),
+      provider: { kind: 'canned', label: 'canned/demo' },
+    })
+    expect(manual.text()).not.toContain('[session wrapped up]')
+  })
 })
