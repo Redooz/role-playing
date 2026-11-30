@@ -47,6 +47,8 @@ export const deadlineExtensionScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the learner briefly, then ask how the report is coming along ahead of Friday.',
         situation: 'You are checking in on the quarterly report before it is due.',
       },
       scriptedUser: scriptedUser('deadline-en', 'en', 'en', [
@@ -101,6 +103,8 @@ export const deadlineExtensionScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the learner briefly, then ask how the report is getting on ahead of Friday.',
         situation: 'You are checking in on the quarterly report before it is due on Friday.',
       },
       scriptedUser: scriptedUser('deadline-en-gb', 'en', 'en-GB', [
@@ -155,6 +159,8 @@ export const deadlineExtensionScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement la personne, puis demander où en est le rapport avant vendredi.',
         situation: 'Vous faites le point sur le rapport trimestriel avant l’échéance.',
       },
       scriptedUser: scriptedUser('deadline-fr', 'fr', 'fr', [
@@ -209,6 +215,8 @@ export const deadlineExtensionScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement la personne, puis demander où en est le rapport avant l’échéance de vendredi.',
         situation: 'Vous faites le suivi du rapport trimestriel avant l’échéance.',
       },
       scriptedUser: scriptedUser('deadline-fr-ca', 'fr', 'fr-CA', [

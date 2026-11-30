@@ -62,6 +62,8 @@ export const postDemoHandoverScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the team briefly, then start deciding who follows up on each action from the demo.',
         situation:
           'The client has left after the demo. You are deciding with the team who follows up on what.',
       },
@@ -123,6 +125,8 @@ export const postDemoHandoverScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the team briefly, then start deciding who follows up on each action from the demo.',
         situation:
           'The client has left after the demo. You are sorting out with the team who follows up on what.',
       },
@@ -185,6 +189,8 @@ export const postDemoHandoverScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement l’équipe, puis commencer à décider qui suit chaque point de la démo.',
         situation:
           'Le client vient de partir après la démo. Tu décides avec l’équipe qui suit chaque point.',
       },
@@ -250,6 +256,8 @@ export const postDemoHandoverScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement l’équipe, puis commencer à décider qui suit chaque point de la démo.',
         situation:
           'Le client vient de partir après la démo. Tu décides avec l’équipe qui suit chaque point.',
       },

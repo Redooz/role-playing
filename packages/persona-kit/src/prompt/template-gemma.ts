@@ -76,7 +76,8 @@ export function renderGemmaPacks(input: GemmaPromptInput): GemmaPromptPacks {
       ? [
           '',
           'FIRST TURN',
-          persona.greeting.opensWith,
+          // The scenario owns the opening topic; the persona only supplies manner.
+          scenario.opening.opensWith ?? persona.greeting.opensWith,
           `Situation: ${sentence(scenario.opening.situation)}`,
           ...(persona.greeting.requiredDisclosure === undefined
             ? []

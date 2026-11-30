@@ -16,6 +16,7 @@ describe('scenario data', () => {
       for (const variant of Object.values(scenario.variants)) {
         expect(variant.scriptedUser.turns.length).toBeGreaterThanOrEqual(4)
         expect(variant.personaIds).toContain(variant.opening.personaId)
+        expect(variant.opening.opensWith).toBeTruthy()
       }
     }
   })

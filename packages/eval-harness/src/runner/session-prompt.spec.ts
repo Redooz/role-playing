@@ -55,7 +55,7 @@ describe('resolveSessionPrompt', () => {
 
     expect(resolved.locale).toBe('en')
     expect(resolved.prompt.style).toBe('harmony')
-    expect(resolved.prompt.promptVersion).toBe('m2-prompt-v2')
+    expect(resolved.prompt.promptVersion).toBe('m2-prompt-v3')
     expect(resolved.prompt.promptHash).toMatch(/^[0-9a-f]{64}$/)
     expect(resolved.prompt.greetingSystemPrompt).toContain('## Opening')
     expect(resolved.prompt.greetingSystemPrompt).not.toContain('## Goals')
@@ -175,7 +175,7 @@ describe('resolveSessionPrompt', () => {
     const resolved = resolveSessionPrompt(sessionTask(), DATE, 'persona', 'gemma')
 
     expect(resolved.prompt.style).toBe('gemma')
-    expect(resolved.prompt.promptVersion).toBe('m2-prompt-gemma-v2')
+    expect(resolved.prompt.promptVersion).toBe('m2-prompt-gemma-v3')
     expect(resolved.prompt.greetingSystemPrompt).not.toContain('You are ChatGPT')
     expect(resolved.prompt.greetingSystemPrompt).not.toBe(
       resolveSessionPrompt(sessionTask(), DATE, 'persona', 'harmony').prompt.greetingSystemPrompt,
@@ -271,8 +271,8 @@ describe('resolveSessionPrompts', () => {
 
     expect(prompts.map((entry) => entry.prompt.style)).toEqual(['gemma', 'gemma'])
     expect(prompts.map((entry) => entry.prompt.promptVersion)).toEqual([
-      'm2-prompt-gemma-v2',
-      'm2-prompt-gemma-v2',
+      'm2-prompt-gemma-v3',
+      'm2-prompt-gemma-v3',
     ])
   })
 
@@ -314,11 +314,11 @@ describe('resolveSessionPrompts', () => {
 
 describe('session prompt template constants', () => {
   it('pin each prompt family to its template version', () => {
-    expect(SESSION_PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-v2')
+    expect(SESSION_PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-v3')
     expect(GENERIC_PROMPT_TEMPLATE_VERSION).toBe('m2-generic-baseline-v1')
     expect(SESSION_PROMPT_TEMPLATE_VERSIONS).toStrictEqual({
-      harmony: 'm2-prompt-v2',
-      gemma: 'm2-prompt-gemma-v2',
+      harmony: 'm2-prompt-v3',
+      gemma: 'm2-prompt-gemma-v3',
     } satisfies Record<PromptStyle, string>)
   })
 

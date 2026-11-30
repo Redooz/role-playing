@@ -146,7 +146,7 @@ describe('session runner', () => {
 
     expect(requests[0]).toContain('HOW TO REPLY')
     expect(requests[0]).not.toContain('You are ChatGPT')
-    expect(result.promptVersion).toBe('m2-prompt-gemma-v2')
+    expect(result.promptVersion).toBe('m2-prompt-gemma-v3')
   })
 })
 
@@ -213,7 +213,7 @@ describe('session runner prompt identity', () => {
 
     expect(result.personaPrompts).toHaveLength(1)
     expect(result.promptHash).toBe(result.personaPrompts[0]?.promptHash)
-    expect(result.promptVersion).toBe('m2-prompt-v2')
+    expect(result.promptVersion).toBe('m2-prompt-v3')
   })
 
   it('combines both persona hashes for a multi-persona task', async () => {

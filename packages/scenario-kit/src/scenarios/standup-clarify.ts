@@ -45,6 +45,7 @@ export const standupClarifyScenario = defineScenario({
       ],
       opening: {
         personaId: 'peer',
+        opensWith: 'Greet your teammate casually and ask what is unclear about the task.',
         situation: 'You are packing up after stand-up when your teammate asks about the ticket.',
       },
       scriptedUser: scriptedUser('standup-en', 'en', 'en', [
@@ -90,6 +91,7 @@ export const standupClarifyScenario = defineScenario({
       ],
       opening: {
         personaId: 'peer',
+        opensWith: 'Greet your teammate casually and ask what is unclear about the task.',
         situation: 'You are packing up after stand-up when your teammate asks about the ticket.',
       },
       scriptedUser: scriptedUser('standup-en-gb', 'en', 'en-GB', [
@@ -142,6 +144,8 @@ export const standupClarifyScenario = defineScenario({
       ],
       opening: {
         personaId: 'peer',
+        opensWith:
+          'Saluer le collègue de façon décontractée, en le tutoyant (« tu »), et demander ce qui n’est pas clair dans la tâche.',
         situation:
           'Tu ranges tes affaires après le point du matin quand ton collègue t’interroge sur le ticket.',
       },
@@ -195,6 +199,8 @@ export const standupClarifyScenario = defineScenario({
       ],
       opening: {
         personaId: 'peer',
+        opensWith:
+          'Saluer le collègue de façon décontractée, en le tutoyant (« tu »), et demander ce qui n’est pas clair dans la tâche.',
         situation:
           'Tu ranges tes affaires après la rencontre du matin quand ton collègue t’interroge sur le billet.',
       },
