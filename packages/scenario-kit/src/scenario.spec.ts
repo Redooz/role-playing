@@ -155,6 +155,25 @@ describe('scenario data', () => {
     expect(() => defineScenario(broken)).toThrow()
   })
 
+  it('rejects a variant without an opening instruction', () => {
+    const scenario = scenarioById('request-deadline-extension')
+    const en = scenario.variants['en']!
+    const broken = {
+      ...scenario,
+      variants: {
+        ...scenario.variants,
+        en: {
+          ...en,
+          opening: {
+            personaId: en.opening.personaId,
+            situation: en.opening.situation,
+          },
+        },
+      },
+    }
+    expect(() => defineScenario(broken)).toThrow(/opensWith/u)
+  })
+
   it('rejects an objective scoped to a persona outside the variant', () => {
     const scenario = scenarioById('standup-scope-change')
     const en = scenario.variants['en']!

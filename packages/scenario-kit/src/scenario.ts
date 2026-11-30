@@ -102,10 +102,10 @@ export const scenarioOpeningSchema = z.strictObject({
   /**
    * How the opening persona starts on this scenario's actual topic. It lives on
    * the scenario, not the persona, so a persona reused across scenarios never
-   * leaks another scenario's nouns into its first turn. The prompt falls back
-   * to the persona's manner-only `greeting.opensWith` when this is omitted.
+   * leaks another scenario's nouns into its first turn. Required: a variant
+   * without an opening is a hard error, not a silent topic-less fallback.
    */
-  opensWith: z.string().min(1).optional(),
+  opensWith: z.string().min(1),
   situation: z.string().min(1),
   /** A disclosure the persona must make in its first turn. */
   requiredDisclosure: z.string().min(1).optional(),

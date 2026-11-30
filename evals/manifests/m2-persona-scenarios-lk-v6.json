@@ -4,12 +4,12 @@
     "runId": "m2-persona-scenarios-lk-v6",
     "suite": "m2-persona-scenarios",
     "purpose": "regression",
-    "description": "V1-D1 English regression after prompt gemma v3: scenario-owned openings and scenario-agnostic personas. Holds every M2 Jev axis against the English-only v5 readings at the frozen 0.75 line and proves plain text. Pre-registered before the run; the semantic gate stays provisional until blind human double-labelling."
+    "description": "V1-D1 regression after prompt gemma v3: scenario-owned openings and scenario-agnostic personas. Runs the same English and French task scope as m2-persona-scenarios-lk-v5 against that accepted run's committed aggregate baseline, so the French variants touched by this change are checked as well. The semantic gate stays provisional until blind human double-labelling."
   },
   "tasks": {
     "dataset": "synthetic-workplace-session",
     "version": "v1",
-    "languages": ["en"],
+    "languages": ["en", "fr"],
     "splits": ["calibration"]
   },
   "seeds": {
@@ -104,11 +104,11 @@
   "baseline": {
     "runId": "m2-persona-scenarios-lk-v5",
     "metrics": {
-      "persona.consistency": 0.902667,
-      "language.quality": 0.959333,
-      "register.fit": 0.907333,
-      "response.clarity": 0.933333,
-      "objective.completion": 0.928667,
+      "persona.consistency": 0.8823333333333334,
+      "language.quality": 0.9443333333333335,
+      "register.fit": 0.9173333333333334,
+      "response.clarity": 0.9259999999999999,
+      "objective.completion": 0.9209999999999999,
       "response.plain_text_rate": 1,
       "response.emoji_count": 0,
       "response.markdown_count": 0,

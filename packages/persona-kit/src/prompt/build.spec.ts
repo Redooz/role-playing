@@ -562,7 +562,7 @@ describe('scenario-owned openings', () => {
     }
   })
 
-  it('renders the scenario opening instead of the persona fallback', () => {
+  it('renders the scenario opening, never the persona greeting', () => {
     for (const scenario of SCENARIOS) {
       for (const locale of LOCALES) {
         const variant = scenarioVariant(scenario, locale)
