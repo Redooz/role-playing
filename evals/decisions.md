@@ -807,39 +807,49 @@ V1 PRs only after it merges.
 persona line ahead of `scenario.opening.situation`, so a live session could
 open on another scenario's topic (the M3d leak).
 
-**Change.** `scenarioOpeningSchema` gains optional `opensWith`; all five
+**Change.** `scenarioOpeningSchema` gains a required `opensWith`; all five
 scenarios populate it in `en`, `en-GB`, `fr` and `fr-CA`. Persona greetings,
-goals and boundaries drop scenario nouns and act as a manner-only fallback.
-`template.ts` and `template-gemma.ts` render
-`scenario.opening.opensWith ?? persona.greeting.opensWith`. Both families bump to
+goals and boundaries drop scenario nouns. `template.ts` and `template-gemma.ts`
+render `scenario.opening.opensWith` directly, so a variant without an opening is
+a hard parse error, not a topic-less persona fallback. Both families bump to
 `m2-prompt-v3` / `m2-prompt-gemma-v3`; persona and scenario data stay at
 `1.0.0`, so frozen G3 tasks keep validating.
 
 **Pre-registration (frozen v2/v5 manifests untouched).**
 
-| Manifest                     | Purpose    | Tasks                      | Gate                                                                     |
-| ---------------------------- | ---------- | -------------------------- | ------------------------------------------------------------------------ |
-| `m2-persona-replay-v3`       | regression | 6 EN/FR tasks × 2 rounds   | byte-identical replay at gemma v3                                        |
-| `m2-persona-scenarios-lk-v6` | regression | 3 English tasks × 5 rounds | every M2 Jev axis at the English-only v5 reading ±0.05; plain text = 1.0 |
+| Manifest                     | Purpose    | Tasks                    | Gate                                                                    |
+| ---------------------------- | ---------- | ------------------------ | ----------------------------------------------------------------------- |
+| `m2-persona-replay-v3`       | regression | 6 EN/FR tasks × 2 rounds | byte-identical replay at gemma v3                                       |
+| `m2-persona-scenarios-lk-v6` | regression | 6 EN/FR tasks × 5 rounds | every M2 Jev axis at the committed v5 aggregate ±0.05; plain text = 1.0 |
 
-The v6 baseline uses the English subset of `m2-persona-scenarios-lk-v5`
-(`persona.consistency` 0.902667, `language.quality` 0.959333, `register.fit`
-0.907333, `response.clarity` 0.933333, `objective.completion` 0.928667), not the
-both-language aggregate.
+The v6 baseline is the committed `evals/baselines/m2-persona-scenarios.json`
+(`persona.consistency` 0.882333, `language.quality` 0.944333, `register.fit`
+0.917333, `response.clarity` 0.926, `objective.completion` 0.921). An earlier
+draft inlined an English-only subset under the same `m2-persona-scenarios-lk-v5`
+run id; PR #49 review correctly rejected that as non-reproducible. The final
+manifest runs both languages, so the French variants this change edits are
+measured and the comparison is reproducible from the committed artifact.
 
-**Runs at `acae8b8`.**
+**Runs at `3dfdb83`.**
 
 | Run                          | Trials | Result                                                   |
 | ---------------------------- | ------ | -------------------------------------------------------- |
 | `m0-canned-replay` (re-run)  | 12     | `replay.deterministic_rate` 1, all axes held, `pass^1` 1 |
 | `m2-persona-replay-v3`       | 12     | byte-identical, `pass^1` 1, all invariants pass          |
-| `m2-persona-scenarios-lk-v6` | 15     | `pass^1` 1, `pass^3` 1, 0 provider outages               |
+| `m2-persona-scenarios-lk-v6` | 30     | `pass^1` 0.933333, `pass^3` 0.8, 0 provider outages      |
 
-English capability readings: `persona.consistency` 0.919333 (+0.016666),
-`language.quality` 0.960667 (+0.001334), `register.fit` 0.904667 (−0.002666),
-`response.clarity` 0.935333 (+0.002), `objective.completion` 0.931333 (+0.002666),
-`response.plain_text_rate` 1, emoji and Markdown 0, failure rate 0. Every
-guardrail is inside the 0.05 tolerance and all invariants pass.
+Both-language readings against the committed baseline: `persona.consistency`
+0.896 (+0.013667), `language.quality` 0.923 (−0.021333), `register.fit` 0.916
+(−0.001333), `response.clarity` 0.921333 (−0.004667), `objective.completion`
+0.906 (−0.015), `response.plain_text_rate` 1, emoji and Markdown 0, failure rate 0. Every guardrail is inside the 0.05 tolerance and all invariants pass.
+
+Reliability dipped one French trial below the 0.75 Jev line: `fr-b1-delai`
+language quality 0.44 and `fr-b2-refuser` persona consistency 0.73, against the
+baseline's single `fr-b2-refuser` 4/5. `pass^1` 0.933333 vs 0.966667 and `pass^3`
+0.8 vs 0.9. The failing `fr-b1-delai` transcript is correct French and opens on
+the report, so this is grader variance on one turn, not a topic regression; the
+axis means all stay inside the committed tolerance and the manifest does not
+gate `pass^k`.
 
 **Verdict: accepted (regression).** The semantic gate stays provisional on agent
 labels by project choice. The live transcripts show the scenario topic in the
@@ -847,4 +857,4 @@ first persona turn (for example the peer opens on the ticket in
 `clarify-task-in-standup`, while the manager opens on the report only in
 `request-deadline-extension`). No floor, threshold, frozen manifest, baseline or
 golden file changed; `npm run mutation:changed -- --base origin/main` passed
-(`template-gemma.ts` 97.64/98.41, `template.ts` 100/100, `version.ts` 100/100).
+(`template-gemma.ts` 97.62/98.40, `template.ts` 100/100, `version.ts` 100/100).
