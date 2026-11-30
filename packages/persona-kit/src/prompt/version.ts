@@ -7,7 +7,7 @@ import type { PersonaVoice } from '../persona.js'
  * required whenever a section, its ordering or its wording changes, because it
  * participates in `promptHash` and in the canned request hash.
  */
-export const PROMPT_TEMPLATE_VERSION = 'm2-prompt-v2'
+export const PROMPT_TEMPLATE_VERSION = 'm2-prompt-v3'
 
 /**
  * Gemma prompt template version.
@@ -16,7 +16,7 @@ export const PROMPT_TEMPLATE_VERSION = 'm2-prompt-v2'
  * contract, not another wording of the Harmony pack. A run declares its style
  * and the manifest must name the matching version.
  */
-export const GEMMA_PROMPT_TEMPLATE_VERSION = 'm2-prompt-gemma-v2'
+export const GEMMA_PROMPT_TEMPLATE_VERSION = 'm2-prompt-gemma-v3'
 
 /** Prompt families. `harmony` is the pinned Groq persona style. */
 export const PROMPT_STYLES = ['harmony', 'gemma'] as const

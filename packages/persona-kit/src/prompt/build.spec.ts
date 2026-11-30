@@ -1,6 +1,12 @@
-import { scenarioById, type ScenarioSpec } from '@rp/scenario-kit'
+import { SCENARIOS, scenarioById, scenarioVariant, type ScenarioSpec } from '@rp/scenario-kit'
 import { describe, expect, it } from 'vitest'
-import { PersonaVariantMissingError, personaById, type PersonaSpec } from '../index.js'
+import {
+  PERSONAS,
+  PersonaVariantMissingError,
+  personaById,
+  personaVariant,
+  type PersonaSpec,
+} from '../index.js'
 import { buildPersonaPrompt, PromptVariantError } from './build.js'
 import {
   BASE_LANGUAGE_CONVENTIONS,
@@ -63,7 +69,7 @@ describe('persona prompt builder', () => {
   it('changes the hash for a pinned date or template change', () => {
     const base = build()
     expect(build('en', { currentDate: '2026-11-09' }).promptHash).not.toBe(base.promptHash)
-    expect(build('en', { promptVersion: 'm2-prompt-v3' }).promptHash).not.toBe(base.promptHash)
+    expect(build('en', { promptVersion: 'm2-prompt-v9' }).promptHash).not.toBe(base.promptHash)
   })
 
   it('includes the Harmony header and the plain-text rule', () => {
@@ -147,13 +153,13 @@ describe('persona prompt builder', () => {
   })
 
   it('pins the prompt version constants and style switch', () => {
-    expect(PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-v2')
-    expect(GEMMA_PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-gemma-v2')
+    expect(PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-v3')
+    expect(GEMMA_PROMPT_TEMPLATE_VERSION).toBe('m2-prompt-gemma-v3')
     expect(PROMPT_KNOWLEDGE_CUTOFF).toBe('2024-06')
     expect(PROMPT_STYLES).toEqual(['harmony', 'gemma'])
     expect(DEFAULT_PROMPT_STYLE).toBe('harmony')
-    expect(promptVersionForStyle('harmony')).toBe('m2-prompt-v2')
-    expect(promptVersionForStyle('gemma')).toBe('m2-prompt-gemma-v2')
+    expect(promptVersionForStyle('harmony')).toBe('m2-prompt-v3')
+    expect(promptVersionForStyle('gemma')).toBe('m2-prompt-gemma-v3')
     expect(PERSONA_GENERATION_PARAMETERS).toEqual({
       temperature: 0.6,
       topP: 0.95,
@@ -516,6 +522,125 @@ describe('persona prompt builder', () => {
     for (const prompt of [harmony, gemma]) {
       expect(prompt.greetingSystemPrompt).toContain('You must disclose: I am the manager.')
       expect(prompt.greetingSystemPrompt).toContain('You must disclose: The deadline is Friday.')
+    }
+  })
+})
+
+const LOCALES = ['en', 'en-GB', 'fr', 'fr-CA'] as const
+const STYLES = ['harmony', 'gemma'] as const
+
+describe('scenario-owned openings', () => {
+  it('gives every scenario variant an opening instruction', () => {
+    for (const scenario of SCENARIOS) {
+      for (const locale of LOCALES) {
+        expect(
+          scenarioVariant(scenario, locale).opening.opensWith,
+          `${scenario.id}/${locale}`,
+        ).toBeTruthy()
+      }
+    }
+  })
+
+  it('keeps scenario nouns out of persona data', () => {
+    const forbidden = [
+      'quarterly report',
+      'rapport trimestriel',
+      'ticket',
+      'billet',
+      'meeting',
+      'réunion',
+      'rencontre',
+    ]
+    for (const persona of PERSONAS) {
+      for (const locale of LOCALES) {
+        const variant = personaVariant(persona, locale)
+        const text = [variant.greeting.opensWith, ...variant.goals, ...variant.boundaries].join(' ')
+        for (const noun of forbidden) {
+          expect(text.toLowerCase(), `${persona.id}/${locale}`).not.toContain(noun.toLowerCase())
+        }
+      }
+    }
+  })
+
+  it('renders the scenario opening instead of the persona fallback', () => {
+    for (const scenario of SCENARIOS) {
+      for (const locale of LOCALES) {
+        const variant = scenarioVariant(scenario, locale)
+        const persona = personaById(variant.opening.personaId)
+        const personaCopy = personaVariant(persona, locale)
+        for (const style of STYLES) {
+          const prompt = buildPersonaPrompt({
+            persona,
+            scenario,
+            locale,
+            currentDate: DATE,
+            style,
+          })
+          expect(prompt.greetingPack, `${scenario.id}/${locale}/${style}`).toContain(
+            variant.opening.opensWith as string,
+          )
+          expect(prompt.greetingPack).not.toContain(personaCopy.greeting.opensWith)
+        }
+      }
+    }
+  })
+
+  it('leaks no other scenario topic into a greeting pack', () => {
+    const forbiddenByScenario: Readonly<Record<string, readonly string[]>> = {
+      'request-deadline-extension': ['ticket', 'billet'],
+      'decline-meeting-invitation': ['quarterly report', 'rapport trimestriel', 'ticket', 'billet'],
+      'clarify-task-in-standup': ['quarterly report', 'rapport trimestriel'],
+      'standup-scope-change': ['quarterly report', 'rapport trimestriel', 'ticket', 'billet'],
+      'post-demo-handover': ['quarterly report', 'rapport trimestriel', 'ticket', 'billet'],
+    }
+
+    for (const scenario of SCENARIOS) {
+      const forbidden = forbiddenByScenario[scenario.id] ?? []
+      for (const locale of LOCALES) {
+        for (const style of STYLES) {
+          const prompt = buildPersonaPrompt({
+            persona: personaById(scenarioVariant(scenario, locale).opening.personaId),
+            scenario,
+            locale,
+            currentDate: DATE,
+            style,
+          })
+          for (const noun of forbidden) {
+            expect(
+              prompt.greetingPack.toLowerCase(),
+              `${scenario.id}/${locale}/${style}`,
+            ).not.toContain(noun.toLowerCase())
+          }
+        }
+      }
+    }
+  })
+
+  it('keeps the greeting pack byte-identical when the session pack changes', () => {
+    const scenario = scenarioById('request-deadline-extension')
+    const variant = scenario.variants['en']!
+    const alteredScenario: ScenarioSpec = {
+      ...scenario,
+      variants: {
+        en: {
+          ...variant,
+          facts: ['A completely different scenario fact.'],
+          successCriteria: ['A different success criterion.'],
+        },
+      },
+    }
+
+    for (const style of STYLES) {
+      const base = build('en', { style })
+      const altered = buildPersonaPrompt({
+        persona: personaById('manager'),
+        scenario: alteredScenario,
+        locale: 'en',
+        currentDate: DATE,
+        style,
+      })
+      expect(altered.greetingPack).toBe(base.greetingPack)
+      expect(altered.sessionPack).not.toBe(base.sessionPack)
     }
   })
 })

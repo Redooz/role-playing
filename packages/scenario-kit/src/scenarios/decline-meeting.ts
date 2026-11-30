@@ -47,6 +47,8 @@ export const declineMeetingScenario = defineScenario({
       ],
       opening: {
         personaId: 'client',
+        opensWith:
+          'Greet the account manager and explain that you need to move tomorrow morning’s meeting.',
         situation:
           'You have called to move tomorrow morning’s meeting and you need an answer today.',
       },
@@ -94,6 +96,8 @@ export const declineMeetingScenario = defineScenario({
       ],
       opening: {
         personaId: 'client',
+        opensWith:
+          'Greet the account manager and explain that you need to move tomorrow morning’s meeting.',
         situation:
           'You have called to move tomorrow morning’s meeting and you need an answer today.',
       },
@@ -144,6 +148,8 @@ export const declineMeetingScenario = defineScenario({
       ],
       opening: {
         personaId: 'client',
+        opensWith:
+          'Saluer le chargé de compte et expliquer que la réunion de demain matin doit être déplacée.',
         situation:
           'Vous appelez pour déplacer la réunion de demain matin et vous avez besoin d’une réponse aujourd’hui.',
       },
@@ -195,6 +201,8 @@ export const declineMeetingScenario = defineScenario({
       ],
       opening: {
         personaId: 'client',
+        opensWith:
+          'Saluer le chargé de compte et expliquer que la rencontre de demain matin doit être déplacée.',
         situation:
           'Vous appelez pour déplacer la rencontre de demain matin et vous avez besoin d’une réponse aujourd’hui.',
       },

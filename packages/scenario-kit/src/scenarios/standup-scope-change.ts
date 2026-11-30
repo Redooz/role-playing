@@ -59,6 +59,8 @@ export const standupScopeChangeScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the team briefly, then announce that the notifications work will not ship on Friday.',
         situation:
           'You are closing the stand-up when you tell the team that notifications will not ship on Friday.',
       },
@@ -118,6 +120,8 @@ export const standupScopeChangeScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Greet the team briefly, then announce that the notifications work will not go out on Friday.',
         situation:
           'You are wrapping up the stand-up when you tell the team that notifications will not go out on Friday.',
       },
@@ -181,6 +185,8 @@ export const standupScopeChangeScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement l’équipe, puis annoncer que les notifications ne partiront pas vendredi.',
         situation:
           'Tu termines le point du matin quand tu annonces à l’équipe que les notifications ne partiront pas vendredi.',
       },
@@ -247,6 +253,8 @@ export const standupScopeChangeScenario = defineScenario({
       ],
       opening: {
         personaId: 'manager',
+        opensWith:
+          'Saluer brièvement l’équipe, puis annoncer que les notifications ne partiront pas vendredi.',
         situation:
           'Tu finis la rencontre du matin quand tu annonces à l’équipe que les notifications ne partiront pas vendredi.',
       },

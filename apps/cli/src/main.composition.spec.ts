@@ -226,7 +226,7 @@ describe('main composition root', () => {
         locale: 'en',
       })
       expect(header).not.toHaveProperty('taskId')
-      expect(header['promptVersion']).toBe('m2-prompt-gemma-v2')
+      expect(header['promptVersion']).toBe('m2-prompt-gemma-v3')
       const logOptions = state.lastLogOptions as {
         path: string
         wallClock: () => number
