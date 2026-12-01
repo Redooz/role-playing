@@ -1413,10 +1413,10 @@ describe('replay labels from the saved header', () => {
   it('renders every turn yield reason as a quiet status line', async () => {
     const reasons = [
       [{ reason: 'all_declined' }, '[no reply: all personas declined]'],
-      [{ reason: 'policy_timeout' }, '[no reply: routing timed out]'],
-      [{ reason: 'policy_timeout', cause: 'error' }, '[no reply: routing failed]'],
-      [{ reason: 'streak_cap' }, '[no reply: turn limit reached]'],
-      [{ reason: 'replacement_failed' }, '[no reply: replacement failed]'],
+      [{ reason: 'policy_timeout' }, '[turn incomplete: routing timed out]'],
+      [{ reason: 'policy_timeout', cause: 'error' }, '[turn incomplete: routing failed]'],
+      [{ reason: 'streak_cap' }, '[turn yielded: turn limit reached]'],
+      [{ reason: 'replacement_failed' }, '[turn incomplete: replacement failed]'],
     ] as const
 
     for (const [payload, label] of reasons) {
@@ -1444,43 +1444,46 @@ describe('replay labels from the saved header', () => {
     }
   })
 
-  it('announces a natural wrap-up but not a manual close', async () => {
+  it('replays a single-persona label and a yield status line', async () => {
     const io = captureIo()
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const driver: SessionDriver = {
-      sessionId: 'fake',
-      events: (async function* () {
-        yield { type: 'session.completed', payload: {} }
-        release()
-      })() as AsyncIterable<SessionEvent>,
-      async start() {},
-      async send() {},
-      async interrupt() {},
-      async close() {},
-    }
+    const saved = logText(
+      [
+        {
+          type: 'turn.granted',
+          payload: {
+            grant: {
+              turnId: 'turn-1',
+              grantId: 'grant-1',
+              personaId: 'manager',
+              expiresAt: '2026-01-01T00:01:00.000Z',
+            },
+          },
+        },
+        {
+          type: 'persona.response.committed',
+          payload: { grantId: 'grant-1', text: 'Hi' },
+        },
+        {
+          type: 'turn.user_yielded',
+          payload: { reason: 'policy_timeout', cause: 'error' },
+        },
+        { type: 'session.completed', payload: {} },
+      ],
+      { ...header, personaIds: ['manager'] },
+    )
 
     await runCli({
-      input: (async function* () {
-        yield 'hello'
-        await gate
-      })(),
+      input: linesOf('/replay /tmp/single.jsonl'),
       io: io.io,
-      driver,
-      provider: { kind: 'canned', label: 'canned/demo' },
-    })
-
-    expect(io.text()).toContain('[session wrapped up]')
-
-    const manual = captureIo()
-    await runCli({
-      input: linesOf('/quit'),
-      io: manual.io,
       driver: driverWith(scriptedModel(['unused'])),
       provider: { kind: 'canned', label: 'canned/demo' },
+      readFile: async () => saved,
     })
-    expect(manual.text()).not.toContain('[session wrapped up]')
+
+    // A one-persona log keeps the plain prefix; `> 1` is the multi-persona gate.
+    expect(io.text()).toContain('persona> Hi')
+    expect(io.text()).not.toContain('[manager] Hi')
+    expect(io.text()).toContain('[turn incomplete: routing failed]')
+    expect(io.text()).toContain('session completed')
   })
 })

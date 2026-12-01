@@ -113,7 +113,6 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 
   let lineOpen = false
   let logFailed = false
-  let closed = false
   const grantPersonas = new Map<string, string>()
 
   const speakerPrefix = (grantId: string): string => {
@@ -167,7 +166,6 @@ export async function runCli(options: RunCliOptions): Promise<void> {
           io.write('\n')
           lineOpen = false
         }
-        if (!closed) io.out('[session wrapped up]')
         break
       case 'turn.user_yielded':
         io.out(yieldLabel(event))
@@ -194,14 +192,15 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   })()
 
   const pending = new Set<Promise<void>>()
+  let closed = false
 
   for await (const raw of input) {
     const line = raw.replace(/\r$/, '')
     if (line.trim() === '') continue
 
     if (line === '/quit') {
-      closed = true
       await driver.close()
+      closed = true
       break
     }
 
@@ -238,10 +237,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
   }
 
   await Promise.all([...pending])
-  if (!closed) {
-    closed = true
-    await driver.close()
-  }
+  if (!closed) await driver.close()
   await consumer
 }
 
@@ -267,12 +263,12 @@ function yieldLabel(event: SessionEventOf<'turn.user_yielded'>): string {
       return '[no reply: all personas declined]'
     case 'policy_timeout':
       return event.payload.cause === 'error'
-        ? '[no reply: routing failed]'
-        : '[no reply: routing timed out]'
+        ? '[turn incomplete: routing failed]'
+        : '[turn incomplete: routing timed out]'
     case 'streak_cap':
-      return '[no reply: turn limit reached]'
+      return '[turn yielded: turn limit reached]'
     case 'replacement_failed':
-      return '[no reply: replacement failed]'
+      return '[turn incomplete: replacement failed]'
   }
 }
 
