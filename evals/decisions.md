@@ -890,8 +890,12 @@ fallback mode for a future endpoint that rejects guided decoding.
 Director failures never blocked a reply. The CLI now opens readline after the
 greeting, so piped input is not lost while a live greeting streams.
 
-**Verification.** `lint`, `format:check`, `typecheck`, `test:unit` (3,699 passed)
-and `validate:tasks` pass; `npm run mutation:changed -- --base origin/main`
-passes every recorded floor (`session-core/driver.ts` 88.74/89.70 vs
-88.61/89.46, `apps/cli/main.ts` 97.93/98.51, `cli-main.ts` 97.73/97.73). No
-threshold, baseline, frozen manifest or golden file changed.
+**Verification.** `lint`, `format:check`, `typecheck`, `test:unit` (3,711 passed
+| 1 skipped) and `validate:tasks` (0 violations) pass;
+`npm run mutation:changed -- --base origin/main` passes every recorded floor
+(`session-core/driver.ts` 88.77/89.73 vs 88.61/89.46,
+`session-core/director-coordinator.ts` 98.74/98.74,
+`pipeline/director-llm.adapter.ts` 100.00/100.00, `apps/cli/main.ts`
+97.93/98.51, `cli-main.ts` 97.73/97.73, `session-path.ts` 96.30/96.30 with
+`apps/cli` at 97.77/98.06 vs 97.36/97.84). No threshold, baseline, frozen
+manifest or golden file changed.

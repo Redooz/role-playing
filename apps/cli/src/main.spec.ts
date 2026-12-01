@@ -1,42 +1,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { assertPathInside, isValidSessionId, main, resolveSessionLogPath } from './main.js'
-
-const LOG_DIR = resolve('/tmp/role-playing-logs')
-
-describe('session id validation', () => {
-  it('accepts the UUID default and other path-safe ids', () => {
-    expect(isValidSessionId('1e5b5f6e-9b3a-4f9c-8c1f-5b6d6f6a0f00')).toBe(true)
-    expect(isValidSessionId('session_1')).toBe(true)
-    expect(isValidSessionId('ABC123')).toBe(true)
-  })
-
-  it.each(['', '../escape', 'a/b', 'a\\b', 'has space', '.hidden', '-leading-dash'])(
-    'rejects the path-unsafe id %j',
-    (value) => {
-      expect(isValidSessionId(value)).toBe(false)
-    },
-  )
-
-  it('resolves a valid id inside the log directory', () => {
-    expect(resolveSessionLogPath(LOG_DIR, 'session-1')).toBe(resolve(LOG_DIR, 'session-1.jsonl'))
-  })
-
-  it('refuses to resolve a path outside the log directory', () => {
-    expect(() => resolveSessionLogPath(LOG_DIR, '../authorized_keys')).toThrow(/invalid session id/)
-    expect(() => resolveSessionLogPath(LOG_DIR, 'a/b')).toThrow(/invalid session id/)
-  })
-
-  it('checks the resolved path against the log directory', () => {
-    expect(() => assertPathInside(LOG_DIR, resolve(LOG_DIR, 'session-1.jsonl'))).not.toThrow()
-    expect(() => assertPathInside(LOG_DIR, resolve(LOG_DIR))).toThrow(/outside/)
-    expect(() => assertPathInside(LOG_DIR, resolve(LOG_DIR, '..', 'elsewhere.jsonl'))).toThrow(
-      /outside/,
-    )
-  })
-})
+import { main } from './main.js'
 
 describe('main session id argument', () => {
   it('rejects a traversal attempt with exit code 2 before writing anything', async () => {
@@ -86,6 +52,7 @@ describe('main session id argument', () => {
 
   it.each([
     ['--locale', 'en-UK'],
+    ['--lang', 'en', '--locale', 'en-AU'],
     ['--locale', 'fr-CA', '--lang', 'en'],
     ['--persona', 'unknown'],
     ['--scenario', 'unknown'],
