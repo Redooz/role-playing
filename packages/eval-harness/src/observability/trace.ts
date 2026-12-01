@@ -47,6 +47,7 @@ export function buildTrace(
   const events: ObservationEvent[] = []
   const openGrants = new Map<string, number>()
   let lastTurnIndex = -1
+  let directorSpanIndex = 0
   let persona: PersonaState | undefined
   let finalText: string | undefined
   const conversation: ObservationTurn[] = []
@@ -225,8 +226,56 @@ export function buildTrace(
         break
       }
 
+      case 'director.decision': {
+        const payload = asRecord(record.payload)
+        const latencyMs = typeof payload['latencyMs'] === 'number' ? payload['latencyMs'] : 0
+        const metadata: Record<string, string | number | boolean> = {
+          modelId: typeof payload['modelId'] === 'string' ? payload['modelId'] : 'unknown',
+          cue: typeof payload['cue'] === 'string' ? payload['cue'] : 'neutral',
+          closure: typeof payload['closure'] === 'string' ? payload['closure'] : 'none',
+          latencyMs,
+          ...(typeof payload['phase'] === 'string' ? { phase: payload['phase'] } : {}),
+          ...(typeof payload['cueNote'] === 'string' ? { cueNote: payload['cueNote'] } : {}),
+        }
+        spans.push({
+          id: `director-decision-${directorSpanIndex}`,
+          name: 'director.decision',
+          type: 'span',
+          startMs: Math.max(0, atMs - latencyMs),
+          endMs: atMs,
+          metadata,
+          events: [],
+        })
+        directorSpanIndex += 1
+        break
+      }
+
+      case 'director.fallback': {
+        const payload = asRecord(record.payload)
+        const latencyMs = typeof payload['latencyMs'] === 'number' ? payload['latencyMs'] : 0
+        const metadata: Record<string, string | number | boolean> = {
+          reason: typeof payload['reason'] === 'string' ? payload['reason'] : 'unknown',
+          latencyMs,
+          ...(typeof payload['modelId'] === 'string' ? { modelId: payload['modelId'] } : {}),
+        }
+        spans.push({
+          id: `director-fallback-${directorSpanIndex}`,
+          name: 'director.fallback',
+          type: 'span',
+          startMs: Math.max(0, atMs - latencyMs),
+          endMs: atMs,
+          metadata,
+          events: [],
+        })
+        directorSpanIndex += 1
+        break
+      }
+
       case 'session.completed': {
-        events.push({ name: 'session.completed', atMs, attributes: {} })
+        const payload = asRecord(record.payload)
+        const attributes: Record<string, string | number | boolean> =
+          typeof payload['reason'] === 'string' ? { reason: payload['reason'] } : {}
+        events.push({ name: 'session.completed', atMs, attributes })
         break
       }
 
@@ -314,4 +363,11 @@ function readReason(payload: unknown): string {
     if (typeof reason === 'string') return reason
   }
   return 'unknown'
+}
+
+function asRecord(payload: unknown): Record<string, unknown> {
+  if (typeof payload === 'object' && payload !== null) {
+    return payload as Record<string, unknown>
+  }
+  return {}
 }

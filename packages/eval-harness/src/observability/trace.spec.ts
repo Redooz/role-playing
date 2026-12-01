@@ -977,4 +977,133 @@ describe('buildTrace fold', () => {
 
     expect(trace).toStrictEqual({ events: [], spans: [], conversation: [] })
   })
+
+  it('folds director.decision, director.fallback root spans and session.completed reason', () => {
+    const trace = buildTrace(
+      makeTask('session', []),
+      [
+        rec('director.decision', 420, {
+          phase: 'negotiation',
+          cue: 'probe',
+          cueNote: 'ask about date',
+          closure: 'none',
+          latencyMs: 120,
+          modelId: 'google/gemma-4-31b-it',
+        }),
+        rec('director.fallback', 600, {
+          reason: 'timeout',
+          latencyMs: 2000,
+          modelId: 'google/gemma-4-31b-it',
+        }),
+        rec('session.completed', 900, { reason: 'wrap_up' }),
+      ],
+      'provider',
+    )
+
+    expect(trace.spans).toStrictEqual([
+      {
+        id: 'director-decision-0',
+        name: 'director.decision',
+        type: 'span',
+        startMs: 300,
+        endMs: 420,
+        metadata: {
+          modelId: 'google/gemma-4-31b-it',
+          cue: 'probe',
+          closure: 'none',
+          latencyMs: 120,
+          phase: 'negotiation',
+          cueNote: 'ask about date',
+        },
+        events: [],
+      },
+      {
+        id: 'director-fallback-1',
+        name: 'director.fallback',
+        type: 'span',
+        startMs: 0,
+        endMs: 600,
+        metadata: {
+          reason: 'timeout',
+          latencyMs: 2000,
+          modelId: 'google/gemma-4-31b-it',
+        },
+        events: [],
+      },
+    ])
+    expect(trace.events).toStrictEqual([
+      { name: 'session.completed', atMs: 900, attributes: { reason: 'wrap_up' } },
+    ])
+  })
+
+  it('defaults omitted director metadata fields across multiple director spans', () => {
+    const trace = buildTrace(
+      makeTask('session', []),
+      [
+        rec('director.decision', 100, { notNumber: true }),
+        rec('director.decision', 150, { modelId: 'm', cue: 'probe', closure: 'wrap_up_next' }),
+        rec('director.fallback', 200, {}),
+        rec('director.decision', 250, { modelId: 'm', cue: 'clarify', closure: 'none' }),
+      ],
+      'provider',
+    )
+
+    expect(trace.spans).toStrictEqual([
+      {
+        id: 'director-decision-0',
+        name: 'director.decision',
+        type: 'span',
+        startMs: 100,
+        endMs: 100,
+        metadata: {
+          modelId: 'unknown',
+          cue: 'neutral',
+          closure: 'none',
+          latencyMs: 0,
+        },
+        events: [],
+      },
+      {
+        id: 'director-decision-1',
+        name: 'director.decision',
+        type: 'span',
+        startMs: 150,
+        endMs: 150,
+        metadata: {
+          modelId: 'm',
+          cue: 'probe',
+          closure: 'wrap_up_next',
+          latencyMs: 0,
+        },
+        events: [],
+      },
+      {
+        id: 'director-fallback-2',
+        name: 'director.fallback',
+        type: 'span',
+        startMs: 200,
+        endMs: 200,
+        metadata: {
+          reason: 'unknown',
+          latencyMs: 0,
+        },
+        events: [],
+      },
+      {
+        id: 'director-decision-3',
+        name: 'director.decision',
+        type: 'span',
+        startMs: 250,
+        endMs: 250,
+        metadata: {
+          modelId: 'm',
+          cue: 'clarify',
+          closure: 'none',
+          latencyMs: 0,
+        },
+        events: [],
+      },
+    ])
+    expect(trace.events).toStrictEqual([])
+  })
 })

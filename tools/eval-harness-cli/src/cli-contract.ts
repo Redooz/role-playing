@@ -1,4 +1,10 @@
-import type { Grader, ObserverFactory, ProviderFactory } from '@rp/eval-harness'
+import type {
+  Grader,
+  ObserverFactory,
+  ProviderFactory,
+  SessionDirectorWiring,
+  TaskEntry,
+} from '@rp/eval-harness'
 
 /**
  * The ports the eval-harness CLI takes from its caller.
@@ -25,6 +31,10 @@ export interface CliDeps {
   observerFactory?: ObserverFactory
   /** Override the provider factory (tests). */
   providerFactory?: ProviderFactory
+  /** Override V1 async Director wiring factory (tests). */
+  directorFactory?: (task: TaskEntry) => SessionDirectorWiring | undefined
+  /** Override simulated-user provider factory (tests). */
+  simulatedUserProviderFactory?: ProviderFactory
   /** Override the semantic grader (tests). */
   grader?: Grader
 }

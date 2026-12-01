@@ -15,6 +15,8 @@ import {
   routingContext,
   routingGolden,
   routingTask,
+  simulatedCompositionFile,
+  simulatedCompositionSlice,
   taskEntry,
   taskPath,
 } from './task-tree.fixtures.js'
@@ -638,6 +640,101 @@ describe('checkCompositions ordering', () => {
     expect(violations.map((violation) => violation.message)).toEqual([
       'calibration/en has tasks but the composition does not declare it',
       'holdout/en has tasks but the composition does not declare it',
+    ])
+  })
+})
+
+describe('simulated-profile composition', () => {
+  const DATASET = 'synthetic-1on1-naturalness'
+  const VERSION = 'v1'
+  const COMPOSITION = compositionFilePath(DATASET, VERSION)
+
+  function simTask(
+    id: string,
+    profile: 'cooperative-b2' | 'vague-hesitant-b2',
+    split: 'calibration' | 'holdout' = 'calibration',
+  ): TaskEntry {
+    return taskEntry({
+      id,
+      mode: 'session',
+      split,
+      speakerId: `speaker-${id}`,
+      content: { scenarioBrief: 'A deadline extension check-in.', turns: [] },
+      session: {
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+        simulatedUser: {
+          profile,
+          model: 'openrouter/anthropic/claude-haiku-5.5',
+          seed: 101,
+          maxTurns: 8,
+        },
+      },
+    })
+  }
+
+  it('accepts a balanced simulated_profile composition', async () => {
+    const root = await makeTree({
+      [taskPath('en', 'coop', DATASET, VERSION)]: simTask('sim-coop-1', 'cooperative-b2'),
+      [taskPath('en', 'vague', DATASET, VERSION)]: simTask('sim-vague-1', 'vague-hesitant-b2'),
+      [COMPOSITION]: simulatedCompositionFile(),
+    })
+
+    expect(await validateTaskTree(root)).toEqual([])
+  })
+
+  it('rejects a one-sided simulated_profile slice even when counts match', async () => {
+    const root = await makeTree({
+      [taskPath('en', 'coop', DATASET, VERSION)]: simTask('sim-coop-1', 'cooperative-b2'),
+      [COMPOSITION]: simulatedCompositionFile({
+        splits: {
+          calibration: {
+            en: simulatedCompositionSlice({ 'cooperative-b2': 1, 'vague-hesitant-b2': 0 }),
+          },
+        },
+      }),
+    })
+
+    expect(await validateTaskTree(root)).toStrictEqual([
+      {
+        path: COMPOSITION,
+        code: 'COMPOSITION_ONE_SIDED',
+        message:
+          'calibration/en declares cooperative-b2 1 and vague-hesitant-b2 0; both profiles must be greater than zero',
+      },
+    ])
+  })
+
+  it('reports profile count mismatches and tasks missing simulatedUser profiles', async () => {
+    const root = await makeTree({
+      [taskPath('en', 'coop', DATASET, VERSION)]: simTask('sim-coop-1', 'cooperative-b2'),
+      [taskPath('en', 'vague', DATASET, VERSION)]: simTask('sim-vague-1', 'vague-hesitant-b2'),
+      [taskPath('en', 'scripted', DATASET, VERSION)]: taskEntry({
+        id: 'non-sim-task',
+        speakerId: 'speaker-non-sim',
+      }),
+      [COMPOSITION]: simulatedCompositionFile({
+        splits: {
+          calibration: {
+            en: simulatedCompositionSlice({ 'cooperative-b2': 2, 'vague-hesitant-b2': 1 }),
+          },
+        },
+      }),
+    })
+
+    expect(await validateTaskTree(root)).toStrictEqual([
+      {
+        path: COMPOSITION,
+        code: 'COMPOSITION_MISMATCH',
+        message: 'profile "cooperative-b2" for calibration/en is declared as 2 but 1 task(s) exist',
+      },
+      {
+        path: taskPath('en', 'scripted', DATASET, VERSION),
+        code: 'COMPOSITION_MISMATCH',
+        message: 'task "non-sim-task" in calibration/en has no simulatedUser profile',
+      },
     ])
   })
 })

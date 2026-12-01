@@ -88,10 +88,10 @@ function assertMonotonicPhase(nextPhase: string, context: DirectorParseContext):
   }
   const currentIndex = context.phases.indexOf(context.currentPhase)
   if (currentIndex === -1) return
-  if (nextIndex < currentIndex || nextIndex > currentIndex + 1) {
+  if (nextIndex < currentIndex) {
     throw new DirectorParseError(
       'invalid_decision',
-      `director moved from "${context.currentPhase}" to "${nextPhase}", which is not monotonic`,
+      `director moved backwards from "${context.currentPhase}" to "${nextPhase}", which is not monotonic`,
     )
   }
 }

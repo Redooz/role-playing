@@ -14,6 +14,7 @@ import type { TrialOutcome } from '../runner/results.js'
 import type { SemanticGrade } from '../runner/grader.js'
 import type { TaskEntry } from '../tasks/schema.js'
 import { deriveExecutionId } from './execution-id.js'
+import { buildV1CodeFactScores } from './v1-grades.js'
 
 /**
  * Raw per-trial grades (M0.1 D3).
@@ -232,7 +233,8 @@ function buildTrialGrade(options: BuildTrialGradeOptions): TrialGrade {
     })
   }
 
-  const facts = trialFacts(execution, trial)
+  const transcript = requireTranscript(execution, trial)
+  const facts = trialFactsFromTranscript(transcript)
 
   const scores: GradeScore[] = [
     { metric: 'trial.status', kind: 'categorical', value: 'graded', status: 'graded' },
@@ -285,6 +287,7 @@ function buildTrialGrade(options: BuildTrialGradeOptions): TrialGrade {
             status: 'graded' as const,
           },
         ]),
+    ...buildV1CodeFactScores(execution, base.trialId, task, transcript),
   ]
 
   return trialGradeSchema.parse({ ...base, status: 'graded', scores })
@@ -303,8 +306,7 @@ interface TrialFacts {
  * recomputing them here keeps the sidecar honest if either file is inspected
  * alone.
  */
-function trialFacts(execution: EvaluationRun, trial: TrialOutcome): TrialFacts {
-  const transcript = requireTranscript(execution, trial)
+function trialFactsFromTranscript(transcript: TrialTranscriptFile): TrialFacts {
   let schemaValid = true
   let contentClassValid = true
   const events: SessionEvent[] = []

@@ -89,15 +89,19 @@ export interface LiveProviderOptions {
   readonly retryBackoffMs?: readonly number[]
 }
 
-/** Build a fresh live provider per trial, pacing calls across the whole run. */
-export function createLiveProviderFactory(options: LiveProviderOptions): ProviderFactory {
-  const selection = selectLiveProvider(options.label)
-  const credentials = resolveCredentials(selection.kind, options.env)
+export interface PacedProviderFactoryOptions {
+  readonly label: string
+  readonly paceMs: number
+  readonly createModel: () => TextModelPort
+  readonly retryBackoffMs?: readonly number[]
+}
 
+/** Build a fresh live provider per trial using shared pacing and 429 retries. */
+export function createPacedProviderFactory(options: PacedProviderFactoryOptions): ProviderFactory {
   let nextCallAt = 0
 
   return (): CompletionProvider => {
-    const model = createModel(selection, credentials, options.createModel)
+    const model = options.createModel()
     return {
       kind: 'live',
       label: options.label,
@@ -118,7 +122,20 @@ export function createLiveProviderFactory(options: LiveProviderOptions): Provide
   }
 }
 
-function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
+/** Build a fresh live provider per trial, pacing calls across the whole run. */
+export function createLiveProviderFactory(options: LiveProviderOptions): ProviderFactory {
+  const selection = selectLiveProvider(options.label)
+  const credentials = resolveCredentials(selection.kind, options.env)
+
+  return createPacedProviderFactory({
+    label: options.label,
+    paceMs: options.paceMs,
+    createModel: () => createModel(selection, credentials, options.createModel),
+    retryBackoffMs: options.retryBackoffMs,
+  })
+}
+
+export function requireLiveEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]
   if (value === undefined || value.trim() === '') {
     throw new HarnessConfigError(`a live run requires ${name} (set it in .env or the environment)`)
@@ -126,9 +143,9 @@ function requireEnv(env: NodeJS.ProcessEnv, name: string): string {
   return value.trim()
 }
 
-function optionalEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
+export function optionalLiveEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
   const value = env[name]?.trim()
-  return value === undefined || value === '' ? undefined : value
+  return value ? value : undefined
 }
 
 function resolveCredentials(
@@ -137,22 +154,22 @@ function resolveCredentials(
 ): LiveProviderCredentials {
   if (kind === 'groq') {
     return {
-      apiKey: requireEnv(env, 'GROQ_API_KEY'),
-      baseUrl: optionalEnv(env, 'GROQ_BASE_URL') ?? GROQ_BASE_URL,
+      apiKey: requireLiveEnv(env, 'GROQ_API_KEY'),
+      baseUrl: optionalLiveEnv(env, 'GROQ_BASE_URL') ?? GROQ_BASE_URL,
     }
   }
 
   if (kind === 'openrouter') {
     return {
-      apiKey: requireEnv(env, 'OPENROUTER_API_KEY'),
-      baseUrl: optionalEnv(env, 'OPENROUTER_BASE_URL') ?? OPENROUTER_BASE_URL,
+      apiKey: requireLiveEnv(env, 'OPENROUTER_API_KEY'),
+      baseUrl: optionalLiveEnv(env, 'OPENROUTER_BASE_URL') ?? OPENROUTER_BASE_URL,
     }
   }
 
   return {
-    apiKey: requireEnv(env, 'LIVEKIT_API_KEY'),
-    apiSecret: requireEnv(env, 'LIVEKIT_API_SECRET'),
-    baseUrl: optionalEnv(env, 'LIVEKIT_INFERENCE_URL') ?? LIVEKIT_INFERENCE_DEFAULT_BASE_URL,
+    apiKey: requireLiveEnv(env, 'LIVEKIT_API_KEY'),
+    apiSecret: requireLiveEnv(env, 'LIVEKIT_API_SECRET'),
+    baseUrl: optionalLiveEnv(env, 'LIVEKIT_INFERENCE_URL') ?? LIVEKIT_INFERENCE_DEFAULT_BASE_URL,
   }
 }
 

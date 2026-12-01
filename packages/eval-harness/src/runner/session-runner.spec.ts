@@ -3,15 +3,17 @@ import {
   TRANSCRIPT_SCHEMA_VERSION,
   expectedContentClass,
   normalizedTranscriptJsonl,
+  type SessionDirectorPort,
   type SessionEventName,
 } from '@rp/session-core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CompletionProvider } from './canned-provider.js'
 import { ProviderUnavailableError, createCannedProvider } from './canned-provider.js'
 import {
   PlainTextPolicyError,
   buildSessionCannedEntries,
   runSessionTask,
+  type SessionDirectorWiring,
 } from './session-runner.js'
 import { resolveSessionPrompt } from './session-prompt.js'
 import {
@@ -519,15 +521,15 @@ describe('buildSessionCannedEntries', () => {
     expect(entries[1]?.request.messages).toStrictEqual([
       { role: 'system', content: prompt.sessionSystemPrompt },
       { role: 'assistant', content: replies[0] },
-      { role: 'user', content: session.scriptedUserTurns[0] },
+      { role: 'user', content: session.scriptedUserTurns?.[0] },
     ])
     expect(entries[1]?.chunks.join('')).toBe(replies[1])
     expect(entries[2]?.request.messages).toStrictEqual([
       { role: 'system', content: prompt.sessionSystemPrompt },
       { role: 'assistant', content: replies[0] },
-      { role: 'user', content: session.scriptedUserTurns[0] },
+      { role: 'user', content: session.scriptedUserTurns?.[0] },
       { role: 'assistant', content: replies[1] },
-      { role: 'user', content: session.scriptedUserTurns[1] },
+      { role: 'user', content: session.scriptedUserTurns?.[1] },
     ])
     expect(entries[2]?.chunks.join('')).toBe(replies[2])
   })
@@ -610,5 +612,349 @@ describe('session runner defaults and cancellation detail', () => {
     expect((error as Error).message).toBe(
       `session ${task.id} ended a turn with "timeout"; a failed model call is never a pass`,
     )
+  })
+})
+
+describe('simulated-user session loop with async Director', () => {
+  function simulatedTask(maxTurns = 4) {
+    const base = sessionTask()
+    return {
+      ...base,
+      session: {
+        personaId: base.session!.personaId,
+        personaVersion: base.session!.personaVersion,
+        scenarioId: base.session!.scenarioId,
+        scenarioVersion: base.session!.scenarioVersion,
+        simulatedUser: {
+          profile: 'cooperative-b2' as const,
+          model: 'canned-user',
+          seed: 101,
+          maxTurns,
+        },
+      },
+    }
+  }
+
+  function directorWiring(
+    decide: SessionDirectorPort<unknown>['decide'],
+    deadlineMs = 100,
+  ): SessionDirectorWiring {
+    return {
+      director: { modelId: 'canned-director', decide },
+      phases: [
+        {
+          id: 'opening_pushback',
+          goal: 'Protect schedule',
+          resistance: 'Ask why two days are needed',
+          exitSignal: 'Concrete reason given',
+        },
+        {
+          id: 'wrap_up',
+          goal: 'Confirm plan',
+          resistance: 'Require exact dates',
+          exitSignal: 'Friday and Monday confirmed',
+        },
+      ],
+      buildInput: (ctx) => ctx,
+      renderCue: (stage) => (stage.cue === 'neutral' ? '' : `Director cue: ${stage.cue}`),
+      deadlineMs,
+    }
+  }
+
+  it('runs a simulated learner with wrap_up_next natural closure and clean Bucket A isolation', async () => {
+    let ticks = 1_000
+    const wallNow = (): number => {
+      ticks += 25
+      return ticks
+    }
+    const learnerTurns = [
+      'The vendor data slipped, can we do Monday?',
+      'Yes, headline numbers Friday noon and full deck Monday afternoon.',
+      'Extra turn should never send after wrap_up_next',
+    ]
+    let learnerIndex = 0
+    const simulatedUserProvider: CompletionProvider = {
+      kind: 'canned',
+      label: 'canned-user',
+      async *complete() {
+        const text = learnerTurns[learnerIndex] ?? 'Done.'
+        learnerIndex += 1
+        yield { text, done: true }
+      },
+    }
+
+    let turnCalls = 0
+    const result = await runSessionTask({
+      runId: 'v1-sim',
+      executionId: 'exec-sim-1',
+      task: simulatedTask(5),
+      clock: new FakeClock(0),
+      provider: textProvider('That works for me.'),
+      simulatedUserProvider,
+      director: directorWiring(async () => {
+        turnCalls += 1
+        if (turnCalls === 1) {
+          return {
+            speaker: 'manager',
+            nextPhase: 'wrap_up',
+            cue: 'wrap_up',
+            closure: 'wrap_up_next',
+          }
+        }
+        return { speaker: 'manager', cue: 'neutral', closure: 'none' }
+      }),
+      wallNow,
+      currentDate: DATE,
+    })
+
+    expect(result.v1Diagnostics).toMatchObject({
+      scenarioId: 'request-deadline-extension',
+      openingCrossScenarioLeaks: [],
+      hotPathDirectorBlocks: 0,
+      bucketAIsolated: true,
+      endedBy: 'wrap_up',
+      learnerTurns: 2,
+      directorDecisions: 1,
+      directorFallbacks: 0,
+    })
+    expect(result.records.at(-1)?.kind).toBe('session.completed')
+    expect((result.records.at(-1)?.payload as { reason?: unknown }).reason).toBe('wrap_up')
+  })
+
+  it('aborts an in-flight learner call cleanly when background already_closed arrives', async () => {
+    let callCount = 0
+    let secondTurnAborted = false
+    const simulatedUserProvider: CompletionProvider = {
+      kind: 'live',
+      label: 'slow-learner',
+      async *complete(_req, opts) {
+        callCount += 1
+        if (callCount === 1) {
+          yield { text: 'Friday noon and Monday afternoon work great.', done: true }
+          return
+        }
+        await new Promise<void>((_, reject) => {
+          opts?.signal?.addEventListener(
+            'abort',
+            () => {
+              secondTurnAborted = true
+              reject(new Error('aborted'))
+            },
+            { once: true },
+          )
+        })
+      },
+    }
+
+    let now = 5_000
+    const result = await runSessionTask({
+      runId: 'v1-sim-close',
+      executionId: 'exec-sim-2',
+      task: simulatedTask(5),
+      clock: new FakeClock(0),
+      provider: textProvider('Sounds good.'),
+      simulatedUserProvider,
+      director: directorWiring(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 15))
+        return {
+          speaker: 'manager',
+          nextPhase: 'wrap_up',
+          cue: 'wrap_up',
+          closure: 'already_closed',
+        }
+      }),
+      wallNow: () => {
+        now += 10
+        return now
+      },
+      currentDate: DATE,
+    })
+
+    expect(secondTurnAborted).toBe(true)
+    expect(result.v1Diagnostics?.endedBy).toBe('wrap_up')
+    expect(result.v1Diagnostics?.learnerTurns).toBe(1)
+  })
+
+  it('stops cleanly at maxTurns when Director never closes and enforces simulated guards', async () => {
+    const simulatedUserProvider: CompletionProvider = {
+      kind: 'canned',
+      label: 'canned-user',
+      async *complete() {
+        yield { text: 'Still checking numbers.', done: true }
+      },
+    }
+
+    const capped = await runSessionTask({
+      runId: 'v1-sim-cap',
+      executionId: 'exec-sim-3',
+      task: simulatedTask(2),
+      clock: new FakeClock(0),
+      provider: textProvider('Keep me posted.'),
+      simulatedUserProvider,
+      director: directorWiring(async () => ({
+        speaker: 'manager',
+        cue: 'probe',
+        closure: 'none',
+      })),
+      wallNow: () => 1000,
+      currentDate: DATE,
+    })
+
+    expect(capped.v1Diagnostics?.endedBy).toBe('max_turns')
+    expect(capped.v1Diagnostics?.learnerTurns).toBe(2)
+
+    await expect(
+      runSessionTask({
+        runId: 'v1-missing-sim',
+        executionId: 'exec-sim-4',
+        task: simulatedTask(2),
+        clock: new FakeClock(0),
+        provider: textProvider('Hi.'),
+        wallNow: () => 0,
+        currentDate: DATE,
+      }),
+    ).rejects.toThrow(
+      `simulated-user session task ${simulatedTask(2).id} requires simulatedUserProvider`,
+    )
+
+    const multiSim = {
+      ...multiPersonaTask(),
+      session: {
+        ...multiPersonaTask().session!,
+        simulatedUser: simulatedTask(2).session.simulatedUser,
+      },
+    }
+    await expect(
+      runSessionTask({
+        runId: 'v1-multi-sim',
+        executionId: 'exec-sim-5',
+        task: multiSim,
+        clock: new FakeClock(0),
+        provider: textProvider('Hi.'),
+        simulatedUserProvider,
+        wallNow: () => 0,
+        currentDate: DATE,
+      }),
+    ).rejects.toThrow(`simulated-user session task ${multiSim.id} supports only one persona`)
+  })
+
+  it('forwards wall clock, async greeting settlement, outer abort listener cleanup, and scripted post-loop drain', async () => {
+    const delayedPersonaProvider: CompletionProvider = {
+      kind: 'live',
+      label: 'slow-persona',
+      async *complete() {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        yield { text: 'Let us discuss the Q3 report deadline.', done: true }
+      },
+    }
+    const outerController = new AbortController()
+    const addListener = vi.spyOn(outerController.signal, 'addEventListener')
+    const removeListener = vi.spyOn(outerController.signal, 'removeEventListener')
+    let simWall = 5_000
+    const simulatedUserProvider: CompletionProvider = {
+      kind: 'canned',
+      label: 'canned-user',
+      async *complete(request) {
+        if (request.messages.some((m) => m.role === 'user')) {
+          yield { text: 'Thank you.', done: true }
+          return
+        }
+        yield { text: 'Could I have until Friday?', done: true }
+      },
+    }
+
+    const simResult = await runSessionTask({
+      runId: 'v1-wall',
+      executionId: 'exec-wall',
+      task: simulatedTask(1),
+      clock: new FakeClock(0),
+      provider: delayedPersonaProvider,
+      simulatedUserProvider,
+      director: directorWiring(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return { speaker: 'manager', cue: 'wrap_up', closure: 'already_closed' }
+      }),
+      wallNow: () => {
+        simWall += 5
+        return simWall
+      },
+      currentDate: DATE,
+      signal: outerController.signal,
+    })
+
+    expect(addListener).toHaveBeenCalledTimes(2)
+    expect(addListener).toHaveBeenNthCalledWith(1, 'abort', expect.any(Function), { once: true })
+    expect(removeListener).toHaveBeenCalledTimes(2)
+    expect(removeListener).toHaveBeenNthCalledWith(1, 'abort', expect.any(Function))
+    expect(removeListener).toHaveBeenNthCalledWith(2, 'abort', expect.any(Function))
+    expect(simResult.records[0]?.tSim).toBeLessThan(100)
+    expect(simResult.v1Diagnostics?.endedBy).toBe('wrap_up')
+
+    const baseScripted = sessionTask()
+    const twoTurnTask = {
+      ...baseScripted,
+      session: { ...baseScripted.session!, scriptedUserTurns: ['Turn one.', 'Turn two.'] },
+    }
+    const scriptedMidClose = await runSessionTask({
+      runId: 'v1-scripted-close',
+      executionId: 'exec-scripted-close',
+      task: twoTurnTask,
+      clock: new FakeClock(0),
+      provider: textProvider('We will discuss the Q3 report.'),
+      director: directorWiring(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return { speaker: 'manager', cue: 'wrap_up', closure: 'none' }
+      }),
+      wallNow: () => 0,
+      currentDate: DATE,
+    })
+    expect(scriptedMidClose.v1Diagnostics?.directorDecisions).toBe(1)
+    expect(scriptedMidClose.v1Diagnostics?.directorStaleDropped).toBe(1)
+
+    const scriptedEarlyStop = await runSessionTask({
+      runId: 'v1-scripted-early',
+      executionId: 'exec-scripted-early',
+      task: twoTurnTask,
+      clock: new FakeClock(0),
+      provider: textProvider('We will discuss the Q3 report.'),
+      director: directorWiring(async () => ({
+        speaker: 'manager',
+        cue: 'wrap_up',
+        closure: 'already_closed',
+      })),
+      wallNow: () => 0,
+      currentDate: DATE,
+    })
+    expect(scriptedEarlyStop.v1Diagnostics?.learnerTurns).toBeLessThanOrEqual(2)
+
+    const abortController = new AbortController()
+    await expect(
+      runSessionTask({
+        runId: 'v1-outer-abort',
+        executionId: 'exec-outer-abort',
+        task: simulatedTask(3),
+        clock: new FakeClock(0),
+        provider: textProvider('Let us talk about the report.'),
+        simulatedUserProvider: {
+          kind: 'live',
+          label: 'blocking-sim',
+          async *complete(_req, opts) {
+            setTimeout(() => abortController.abort(), 5)
+            await new Promise<void>((_resolve, reject) => {
+              opts?.signal?.addEventListener('abort', () => reject(new Error('outer aborted')), {
+                once: true,
+              })
+            })
+            yield { text: 'unreachable', done: true }
+          },
+        },
+        wallNow: () => 0,
+        currentDate: DATE,
+        signal: abortController.signal,
+      }),
+    ).rejects.toThrow()
+
+    const multiResult = await run(multiPersonaTask(), textProvider('Noted.'))
+    expect('v1Diagnostics' in multiResult).toBe(false)
   })
 })

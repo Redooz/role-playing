@@ -635,3 +635,47 @@ describe('candidate audit', () => {
     expect(comparison.ok).toBe(false)
   })
 })
+
+describe('diagnostic run comparison refusal', () => {
+  function diagnosticCopy(): RunResult {
+    return cloneWith(baseline(), (draft) => {
+      draft.manifest.run.purpose = 'diagnostic'
+      delete draft.manifest.baseline
+    })
+  }
+
+  it('refuses comparing two diagnostic runs or promoting a diagnostic candidate', () => {
+    const diag = diagnosticCopy()
+    const both = compareRunResults(diag, diag)
+    expect(both.ok).toBe(false)
+    expect(both.compatible).toBe(false)
+    expect(both.target.kind).toBe('target')
+    expect(both.target.baseline).toBeUndefined()
+    expect(both.target.reason).toContain('diagnostic')
+    expect(both.guardrails[0]?.kind).toBe('guardrail')
+    expect(both.guardrails[0]?.reason).toContain('diagnostic')
+    expect(both.reasons).toContain(
+      `baseline ${diag.runId} has purpose "diagnostic" and cannot serve as a comparison reference`,
+    )
+    expect(both.reasons).toContain(
+      `candidate ${diag.runId} has purpose "diagnostic" and cannot be promoted as a capability or regression gate`,
+    )
+
+    const shiftedBaseline = cloneWith(baseline(), (draft) => {
+      draft.metrics['replay.deterministic_rate'] = 0.5
+    })
+    const diagCandidate = compareRunResults(shiftedBaseline, diag)
+    expect(diagCandidate.ok).toBe(false)
+    expect(diagCandidate.compatible).toBe(false)
+    expect(diagCandidate.target.kind).toBe('target')
+    expect(diagCandidate.target.status).toBe('pass')
+    expect(diagCandidate.target.baseline).toBeUndefined()
+    expect(diagCandidate.target.reason).toContain('diagnostic')
+    expect(diagCandidate.guardrails[0]?.kind).toBe('guardrail')
+    expect(diagCandidate.guardrails[0]?.status).toBe('pass')
+    expect(diagCandidate.guardrails[0]?.reason).toContain('diagnostic')
+    expect(diagCandidate.reasons).toContain(
+      `candidate ${diag.runId} has purpose "diagnostic" and cannot be promoted as a capability or regression gate`,
+    )
+  })
+})

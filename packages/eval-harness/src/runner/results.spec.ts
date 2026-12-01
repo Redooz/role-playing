@@ -969,3 +969,24 @@ describe('buildVersions', () => {
     })
   })
 })
+
+describe('axisPassMetrics field on runResultSchema', () => {
+  it('accepts per-axis pass^k summaries and rejects invalid keys', () => {
+    const valid = cloneArtifact()
+    valid.axisPassMetrics = {
+      'opening.scenario_fit': {
+        k: 3,
+        pass1: 1,
+        passK: 1,
+        tasks: [{ lang: 'en', taskId: 'en-1', trials: 3, successes: 3, pass1: 1, passK: 1 }],
+      },
+    }
+    expect(runResultSchema.safeParse(valid).success).toBe(true)
+
+    const badKey = cloneArtifact() as unknown as Record<string, unknown>
+    badKey['axisPassMetrics'] = {
+      BadKey: { k: 3, pass1: 1, tasks: [] },
+    }
+    expect(runResultSchema.safeParse(badKey).success).toBe(false)
+  })
+})

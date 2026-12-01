@@ -831,6 +831,121 @@ describe('sessionTaskSchema contract', () => {
   ])('rejects %s', (_name, patch) => {
     expect(sessionTaskSchema.safeParse({ ...validSession, ...patch }).success).toBe(false)
   })
+
+  it('accepts a simulatedUser single-persona session task without scriptedUserTurns', () => {
+    const parsed = sessionTaskSchema.safeParse({
+      personaId: 'manager',
+      personaVersion: '1.0.0',
+      scenarioId: 'request-deadline-extension',
+      scenarioVersion: '1.0.0',
+      simulatedUser: {
+        profile: 'cooperative-b2',
+        model: 'openrouter/anthropic/claude-haiku-5.5',
+        seed: 101,
+        maxTurns: 8,
+      },
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('accepts both simulatedUser profiles and boundary maxTurns 2 and 10', () => {
+    for (const [profile, maxTurns, seed] of [
+      ['cooperative-b2', 2, 0],
+      ['vague-hesitant-b2', 10, 42],
+    ] as const) {
+      expect(
+        sessionTaskSchema.safeParse({
+          personaId: 'manager',
+          personaVersion: '1.0.0',
+          scenarioId: 'request-deadline-extension',
+          scenarioVersion: '1.0.0',
+          simulatedUser: {
+            profile,
+            model: 'openrouter/anthropic/claude-haiku-5.5',
+            seed,
+            maxTurns,
+          },
+        }).success,
+      ).toBe(true)
+    }
+  })
+
+  it('rejects simulatedUser boundary violations and conflicting session fields', () => {
+    const baseSim = {
+      personaId: 'manager',
+      personaVersion: '1.0.0',
+      scenarioId: 'request-deadline-extension',
+      scenarioVersion: '1.0.0',
+      simulatedUser: {
+        profile: 'cooperative-b2',
+        model: 'openrouter/anthropic/claude-haiku-5.5',
+        seed: 101,
+        maxTurns: 8,
+      },
+    }
+
+    expectCustomIssue(
+      sessionTaskSchema.safeParse({
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+      }),
+      {
+        path: ['scriptedUserTurns'],
+        message: 'a session task needs exactly one of scriptedUserTurns or simulatedUser',
+      },
+    )
+
+    expectCustomIssue(
+      sessionTaskSchema.safeParse({
+        ...baseSim,
+        scriptedUserTurns: ['Hi'],
+      }),
+      {
+        path: ['scriptedUserTurns'],
+        message: 'a session task needs exactly one of scriptedUserTurns or simulatedUser',
+      },
+    )
+
+    expectCustomIssue(
+      sessionTaskSchema.safeParse({
+        ...baseSim,
+        recordedPersonaTurns: ['Morning.'],
+      }),
+      {
+        path: ['recordedPersonaTurns'],
+        message: 'a simulated-user task cannot replay recorded persona turns',
+      },
+    )
+
+    expectCustomIssue(
+      sessionTaskSchema.safeParse({
+        ...baseSim,
+        personaIds: ['manager', 'peer'],
+      }),
+      {
+        path: ['personaIds'],
+        message: 'V1 simulated-user tasks support single-persona sessions only',
+      },
+    )
+
+    for (const badSim of [
+      { profile: 'aggressive-c2' },
+      { model: '' },
+      { seed: -1 },
+      { maxTurns: 1 },
+      { maxTurns: 11 },
+      { extra: true },
+    ]) {
+      expect(
+        sessionTaskSchema.safeParse({
+          ...baseSim,
+          simulatedUser: { ...baseSim.simulatedUser, ...badSim },
+        }).success,
+      ).toBe(false)
+    }
+  })
 })
 
 describe('routingTaskSchema contract', () => {
