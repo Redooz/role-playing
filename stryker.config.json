@@ -28,6 +28,7 @@
     "!packages/eval-harness/src/**/*.fixtures.ts",
     "apps/cli/src/cli-main.ts",
     "apps/cli/src/main.ts",
+    "apps/cli/src/session-path.ts",
     "apps/cli/src/session-log.adapter.ts",
     "tools/*/src/**/*.ts",
     "!tools/*/src/**/*.spec.ts",

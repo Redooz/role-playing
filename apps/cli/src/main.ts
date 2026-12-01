@@ -204,7 +204,6 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 2
   }
   const persona = personaSpecs[0]!
-  const scenarioCopy = scenarioVariant(scenario, locale)
 
   const promptDate = values['prompt-date'] ?? new Date().toISOString().slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(promptDate)) {
@@ -212,8 +211,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 2
   }
 
+  let scenarioCopy: ReturnType<typeof scenarioVariant>
   let prompts: ReturnType<typeof buildPersonaPrompt>[]
   try {
+    scenarioCopy = scenarioVariant(scenario, locale)
     prompts = personaSpecs.map((personaSpec) =>
       buildPersonaPrompt({
         persona: personaSpec,

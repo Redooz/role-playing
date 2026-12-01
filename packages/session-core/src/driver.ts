@@ -209,6 +209,7 @@ class TextSessionDriver<
   #closed = false
   #closing: Promise<void> | undefined
   #turnCounter = 0
+  #learnerTurns = 0
   #active: ActiveTurn | undefined
   /** True once a greeting has committed; trimming must never drop it. */
   #greetingCommitted = false
@@ -546,12 +547,13 @@ class TextSessionDriver<
       }
       if (this.#director === undefined) return
 
+      this.#learnerTurns += 1
       if (this.#director.closingTurnDelivered()) {
         // The closing direction was delivered on this turn; end cleanly.
         this.#completeNaturally()
         return
       }
-      this.#director.schedule(this.#messages, this.#turnCounter)
+      this.#director.schedule(this.#messages, this.#learnerTurns)
       return
     }
 
