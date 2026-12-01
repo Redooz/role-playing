@@ -109,25 +109,36 @@ describe('async Director in the single-persona driver', () => {
 
     expect(events.some((event) => event.type === 'persona.response.committed')).toBe(true)
     expect(controlled.pending).toHaveLength(1)
+    expect(controlled.inputs[0]).toEqual({ turn: 1 })
 
     await driver.close()
     await consumer
   })
 
-  it('skips the Director after the opening greeting', async () => {
-    const { driver, controlled, consumer } = buildDriver()
+  it('skips the Director after the opening greeting and keeps Bucket A isolated', async () => {
+    const { driver, model, controlled, consumer } = buildDriver()
     await driver.start()
     await flush()
     expect(controlled.inputs).toHaveLength(0)
+    expect(model.requests[0]!.messages.some((m) => m.content.includes('TURN STAGE'))).toBe(false)
     await driver.close()
     await consumer
   })
 
-  it('applies a decision to the next turn and emits director.decision', async () => {
-    const { driver, controlled, events, stages, consumer } = buildDriver()
+  it('delivers stage directives to the model and increments learner turnNumber accurately', async () => {
+    const { driver, model, controlled, events, stages, consumer } = buildDriver()
 
     await driver.start()
+    expect(model.requests).toHaveLength(1)
+    expect(model.requests[0]!.messages.some((m) => m.content.includes('TURN STAGE'))).toBe(false)
+
     await driver.send('I need more time.')
+    expect(controlled.inputs[0]).toEqual({ turn: 1 })
+    expect(model.requests[1]!.messages[0]).toEqual({
+      role: 'system',
+      content: 'TURN STAGE\nPhase: opening_pushback\nCue: neutral\nClosure: none',
+    })
+
     controlled.resolveNext({
       speaker: 'manager',
       nextPhase: 'negotiation',
@@ -147,8 +158,13 @@ describe('async Director in the single-persona driver', () => {
     })
 
     await driver.send('Maybe Monday?')
+    expect(controlled.inputs[1]).toEqual({ turn: 2 })
     expect(stages.at(-1)).toContain('Phase: negotiation')
     expect(stages.at(-1)).toContain('Cue: push_back')
+    expect(model.requests[2]!.messages).toContainEqual({
+      role: 'system',
+      content: 'TURN STAGE\nPhase: negotiation\nCue: push_back\nClosure: none',
+    })
 
     controlled.resolveNext({ speaker: 'manager', cue: 'neutral', closure: 'none' })
     await flush()
@@ -285,5 +301,49 @@ describe('async Director in the single-persona driver', () => {
         buildDirectorInput: () => ({ turn: 0 }),
       }),
     ).toThrow(/renderTurnCue/u)
+  })
+
+  it('does not advance learner turnNumber when a turn is cancelled by provider failure', async () => {
+    const controlled = controlledDirector()
+    let fail = true
+    const model: TextModelPort = {
+      kind: 'canned',
+      label: 'flaky',
+      async *complete() {
+        if (fail) {
+          throw new Error('model glitch')
+        }
+        yield { text: 'Recovered.', done: true }
+      },
+    }
+    const driver = createTextSessionDriver<unknown, unknown, { turn: number }>({
+      sessionId: 'session-flaky',
+      lang: 'en',
+      clock: new FakeClock(0),
+      model,
+      personaId: 'manager',
+      director: controlled.director,
+      directorPhases: PHASES,
+      buildDirectorInput: (context) => ({ turn: context.turnNumber }),
+      renderTurnCue: () => 'cue',
+    })
+    const events: SessionEvent[] = []
+    const consumer = (async () => {
+      for await (const event of driver.events) events.push(event)
+    })()
+
+    fail = false
+    await driver.start()
+    fail = true
+    await driver.send('Attempt one')
+    await flush()
+    expect(controlled.inputs).toHaveLength(0)
+
+    fail = false
+    await driver.send('Attempt two')
+    expect(controlled.inputs).toEqual([{ turn: 1 }])
+
+    await driver.close()
+    await consumer
   })
 })

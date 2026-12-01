@@ -163,6 +163,11 @@ export function createLiveKitDirector(options: DirectorLlmAdapterOptions): Direc
       try {
         body = (await response.json()) as ChatCompletionBody
       } catch (error) {
+        if (timeoutSignal.aborted) {
+          throw new DirectorLlmError('timeout', `Director call exceeded ${deadlineMs} ms`, {
+            cause: error,
+          })
+        }
         throw new DirectorLlmError('provider_error', 'Director response was not JSON', {
           cause: error,
         })
