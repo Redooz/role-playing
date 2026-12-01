@@ -9,7 +9,9 @@ import {
   type TrialOutcome,
 } from './results.js'
 import { ProviderUnavailableError } from './canned-provider.js'
+import { computePassMetrics, type PassMetrics } from './pass-k.js'
 import { TrialTimeoutError } from './trial.js'
+import { appendV1Invariants } from './v1-invariants.js'
 import type { TaskEntry } from '../tasks/schema.js'
 
 /**
@@ -119,6 +121,8 @@ export function computeInvariants(
       : 'every completed reply is plain text with no Markdown, no emoji and no empty reply',
   )
 
+  appendV1Invariants(completed, nothingCompleted, noDataDetail, add)
+
   return results
 }
 
@@ -163,9 +167,7 @@ export function passTrials(
   return trials.map((trial) => {
     const rows = byTrial.get(`${trial.round}:${trial.lang}:${trial.taskId}`)
     const semanticPass =
-      rows === undefined || rows.length === 0
-        ? true
-        : rows.every((row) => row.probability >= row.threshold)
+      rows === undefined ? true : rows.every((row) => row.probability >= row.threshold)
     return {
       round: trial.round,
       taskId: trial.taskId,
@@ -173,6 +175,32 @@ export function passTrials(
       passed: trial.ok && semanticPass,
     }
   })
+}
+
+/**
+ * Compute per-axis `pass^1` and `pass^k` across trials that received semantic
+ * grades, keyed alphabetically by metric name. Returns `undefined` when no
+ * semantic grade details were emitted.
+ */
+export function computeAxisPassMetrics(
+  trials: readonly TrialRecord[],
+  details: readonly SemanticGrade[],
+  k = 3,
+): Readonly<Record<string, PassMetrics>> | undefined {
+  if (details.length === 0) return undefined
+
+  const byMetric = new Map<string, SemanticGrade[]>()
+  for (const detail of details) {
+    const list = byMetric.get(detail.metric) ?? []
+    list.push(detail)
+    byMetric.set(detail.metric, list)
+  }
+
+  const result: Record<string, PassMetrics> = {}
+  for (const metric of [...byMetric.keys()].sort((left, right) => left.localeCompare(right))) {
+    result[metric] = computePassMetrics(passTrials(trials, byMetric.get(metric)!), k)
+  }
+  return result
 }
 
 export function failedTrial(round: number, task: TaskEntry, error: unknown): TrialRecord {

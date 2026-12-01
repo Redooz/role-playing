@@ -141,7 +141,7 @@ export class DirectorCoordinator<DirectorInput> {
     let nextPhaseIndex = this.#phaseIndex
     if (decision.nextPhase !== undefined) {
       const index = this.#options.phases.findIndex((phase) => phase.id === decision.nextPhase)
-      if (index < this.#phaseIndex || index > this.#phaseIndex + 1) {
+      if (index < this.#phaseIndex) {
         this.#emitFallback('invalid_output', latencyMs)
         return
       }

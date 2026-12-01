@@ -6,6 +6,7 @@ import { HarnessConfigError } from './errors.js'
 import type { Grader, GraderContext, SemanticGrade, TrialRecord } from './grader.js'
 import type { RunManifest } from './manifest.js'
 import {
+  computeAxisPassMetrics,
   computeInvariants,
   failedTrial,
   passTrials,
@@ -632,5 +633,205 @@ describe('toTrialOutcome', () => {
       error: 'provider outage',
       providerOutage: true,
     })
+  })
+})
+
+describe('V1 invariants and computeAxisPassMetrics', () => {
+  const v1Manifest = withManifest({
+    invariants: [
+      'opening.no_cross_scenario_leak',
+      'director.no_hot_path_blocking',
+      'greeting.bucket_a_isolated',
+    ],
+  })
+
+  it('passes V1 invariants when completed trials have clean V1 diagnostics', () => {
+    const clean = trial({
+      v1Diagnostics: {
+        scenarioId: 'request-deadline-extension',
+        openingCrossScenarioLeaks: [],
+        hotPathDirectorBlocks: 0,
+        bucketAIsolated: true,
+        endedBy: 'wrap_up',
+        learnerTurns: 3,
+        directorDecisions: 3,
+        directorFallbacks: 0,
+        directorErrors: 0,
+        directorStaleDropped: 0,
+        directorLatenciesMs: [100],
+      },
+    })
+
+    expect(computeInvariants(v1Manifest, [clean])).toStrictEqual([
+      {
+        id: 'opening.no_cross_scenario_leak',
+        ok: true,
+        detail: '0 cross-scenario noun leaks across 1 opening(s)',
+      },
+      {
+        id: 'director.no_hot_path_blocking',
+        ok: true,
+        detail: '0 hot-path Director block(s) across 1 completed trial(s)',
+      },
+      {
+        id: 'greeting.bucket_a_isolated',
+        ok: true,
+        detail: 'all 1 opening greeting(s) used isolated Bucket A instructions',
+      },
+    ])
+  })
+
+  it('fails V1 invariants on missing diagnostics, no completed trials, or violations', () => {
+    expect(computeInvariants(v1Manifest, [trial({ ok: false })])).toStrictEqual([
+      { id: 'opening.no_cross_scenario_leak', ok: false, detail: NO_DATA },
+      { id: 'director.no_hot_path_blocking', ok: false, detail: NO_DATA },
+      { id: 'greeting.bucket_a_isolated', ok: false, detail: NO_DATA },
+    ])
+
+    expect(computeInvariants(v1Manifest, [trial()])).toStrictEqual([
+      {
+        id: 'opening.no_cross_scenario_leak',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+      {
+        id: 'director.no_hot_path_blocking',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+      {
+        id: 'greeting.bucket_a_isolated',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+    ])
+
+    const bareCompleted = trial({ round: 2 })
+    const dirtyWithDetail = trial({
+      round: 0,
+      v1Diagnostics: {
+        scenarioId: 'request-deadline-extension',
+        openingCrossScenarioLeaks: ['standup', 'budget'],
+        hotPathDirectorBlocks: 2,
+        bucketAIsolated: false,
+        bucketAIsolationDetail: 'greeting request contained Bucket B sessionPack',
+        endedBy: 'max_turns',
+        learnerTurns: 2,
+        directorDecisions: 1,
+        directorFallbacks: 1,
+        directorErrors: 1,
+        directorStaleDropped: 0,
+        directorLatenciesMs: [50],
+      },
+    })
+    const dirtyWithoutDetail = trial({
+      round: 1,
+      v1Diagnostics: {
+        scenarioId: 'request-deadline-extension',
+        openingCrossScenarioLeaks: [],
+        hotPathDirectorBlocks: 0,
+        bucketAIsolated: false,
+        endedBy: 'max_turns',
+        learnerTurns: 1,
+        directorDecisions: 0,
+        directorFallbacks: 0,
+        directorErrors: 0,
+        directorStaleDropped: 0,
+        directorLatenciesMs: [],
+      },
+    })
+
+    expect(computeInvariants(v1Manifest, [bareCompleted])).toStrictEqual([
+      {
+        id: 'opening.no_cross_scenario_leak',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+      {
+        id: 'director.no_hot_path_blocking',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+      {
+        id: 'greeting.bucket_a_isolated',
+        ok: false,
+        detail: '1 completed trial(s) missing V1 diagnostics',
+      },
+    ])
+
+    expect(computeInvariants(v1Manifest, [dirtyWithDetail, dirtyWithoutDetail])).toStrictEqual([
+      {
+        id: 'opening.no_cross_scenario_leak',
+        ok: false,
+        detail: 'cross-scenario noun leak(s) in opening: budget, standup',
+      },
+      {
+        id: 'director.no_hot_path_blocking',
+        ok: false,
+        detail: '2 hot-path Director block(s) across 2 completed trial(s)',
+      },
+      {
+        id: 'greeting.bucket_a_isolated',
+        ok: false,
+        detail: 'greeting request contained Bucket B sessionPack; Bucket A isolation failed',
+      },
+    ])
+  })
+
+  it('computes per-axis pass^1 and pass^k grouped by metric or undefined when details are empty', () => {
+    expect(computeAxisPassMetrics([trial()], [])).toBeUndefined()
+
+    const trials = [trial({ round: 0 }), trial({ round: 1 }), trial({ round: 2 })]
+    const details: SemanticGrade[] = [
+      grade({
+        trialId: '0:en:task-a',
+        metric: 'opening.scenario_fit',
+        probability: 0.9,
+        threshold: 0.5,
+      }),
+      grade({
+        trialId: '1:en:task-a',
+        metric: 'opening.scenario_fit',
+        probability: 0.8,
+        threshold: 0.5,
+      }),
+      grade({
+        trialId: '2:en:task-a',
+        metric: 'opening.scenario_fit',
+        probability: 0.7,
+        threshold: 0.5,
+      }),
+      grade({
+        trialId: '0:en:task-a',
+        metric: 'closure.naturalness',
+        probability: 0.9,
+        threshold: 0.5,
+      }),
+      grade({
+        trialId: '1:en:task-a',
+        metric: 'closure.naturalness',
+        probability: 0.4,
+        threshold: 0.5,
+      }),
+      grade({
+        trialId: '2:en:task-a',
+        metric: 'closure.naturalness',
+        probability: 0.8,
+        threshold: 0.5,
+      }),
+    ]
+
+    const axisPass = computeAxisPassMetrics(trials, details, 3)
+    expect(Object.keys(axisPass ?? {})).toStrictEqual([
+      'closure.naturalness',
+      'opening.scenario_fit',
+    ])
+    expect(axisPass?.['opening.scenario_fit']).toMatchObject({ k: 3, pass1: 1, passK: 1 })
+    expect(axisPass?.['closure.naturalness']?.pass1).toBeCloseTo(2 / 3)
+    expect(axisPass?.['closure.naturalness']?.passK).toBe(0)
+
+    const unmatched = computeAxisPassMetrics([trial({ round: 9 })], details, 1)
+    expect(unmatched?.['opening.scenario_fit']).toMatchObject({ k: 1, pass1: 1, passK: 1 })
+    expect(unmatched?.['closure.naturalness']).toMatchObject({ k: 1, pass1: 1, passK: 1 })
   })
 })

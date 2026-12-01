@@ -15,7 +15,11 @@ export interface TaskLinkRecord {
   readonly split: Split
   readonly path: string
   readonly routing?: { readonly eligiblePersonaIds: readonly string[] }
-  readonly session?: { readonly personaIds: readonly string[]; readonly turns: number }
+  readonly session?: {
+    readonly personaIds: readonly string[]
+    readonly turns: number
+    readonly simulatedUser?: boolean
+  }
 }
 
 export function taskLinkKey(lang: string, version: string, locale: string, taskId: string): string {
@@ -69,7 +73,8 @@ export function registerTaskForGolden(
       : {
           session: {
             personaIds: entry.session.personaIds ?? [entry.session.personaId],
-            turns: entry.session.scriptedUserTurns.length,
+            turns: entry.session.scriptedUserTurns?.length ?? 0,
+            ...(entry.session.simulatedUser === undefined ? {} : { simulatedUser: true }),
           },
         }),
   }
@@ -141,6 +146,12 @@ export function checkGoldenTaskLink(
         path,
         code: 'SPEAKER_LABEL_INVALID',
         message: `speakerLabels point at task "${entry.taskId}", which is not a session task`,
+      })
+    } else if (record.session.simulatedUser === true) {
+      violations.push({
+        path,
+        code: 'SPEAKER_LABEL_INVALID',
+        message: `speakerLabels cannot annotate simulated-user task "${entry.taskId}"`,
       })
     } else {
       const { personaIds, turns } = record.session

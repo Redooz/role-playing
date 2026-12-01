@@ -306,6 +306,82 @@ describe('assertSessionPrompt', () => {
   it('accepts a single-persona session task without a policy', () => {
     expect(() => assertSessionPrompt(manifest({ prompt: prompt() }), [sessionTask])).not.toThrow()
   })
+
+  it('validates simulated-user single-persona, live registration, and model agreement rules', () => {
+    const simulatedTask: LoadedTask = {
+      relativePath: 'evals/tasks/synthetic-1on1-naturalness/v1/en/sim.json',
+      task: {
+        ...sessionTask.task,
+        session: {
+          personaId: 'manager',
+          personaVersion: '1.0.0',
+          scenarioId: 'request-deadline-extension',
+          scenarioVersion: '1.0.0',
+          simulatedUser: {
+            profile: 'cooperative-b2',
+            model: 'anthropic/claude-haiku-5.5',
+            seed: 101,
+            maxTurns: 7,
+          },
+        },
+      } as TaskEntry,
+    }
+
+    const multiSimulated: LoadedTask = {
+      ...simulatedTask,
+      task: {
+        ...simulatedTask.task,
+        session: { ...simulatedTask.task.session!, personaIds: ['manager', 'peer'] },
+      } as TaskEntry,
+    }
+    expectGuardMessage(
+      () =>
+        assertSessionPrompt(
+          manifest({ prompt: prompt(), multiPersona: { policy: 'det-persona' } }),
+          [multiSimulated],
+        ),
+      `simulated-user session task ${simulatedTask.task.id} supports only one persona`,
+    )
+
+    const liveManifest = manifest({
+      prompt: prompt(),
+      provider: { mode: 'live', label: 'livekit', allowLive: true },
+    })
+    expectGuardMessage(
+      () => assertSessionPrompt(liveManifest, [simulatedTask]),
+      `simulated-user session task ${simulatedTask.task.id} requires manifest.simulatedUser in live mode`,
+    )
+
+    expectGuardMessage(
+      () =>
+        assertSessionPrompt(
+          manifest({ prompt: prompt(), simulatedUser: { model: 'other-model' } }),
+          [simulatedTask],
+        ),
+      `task ${simulatedTask.task.id} registers simulatedUser.model "anthropic/claude-haiku-5.5", which differs from manifest.simulatedUser.model "other-model"`,
+    )
+
+    expect(() =>
+      assertSessionPrompt(
+        manifest({
+          prompt: prompt(),
+          provider: { mode: 'live', label: 'livekit', allowLive: true },
+          simulatedUser: { model: 'anthropic/claude-haiku-5.5' },
+        }),
+        [simulatedTask],
+      ),
+    ).not.toThrow()
+
+    expect(() =>
+      assertSessionPrompt(
+        manifest({
+          prompt: prompt(),
+          provider: { mode: 'canned', label: 'canned', allowLive: false },
+        }),
+        [simulatedTask],
+      ),
+    ).not.toThrow()
+  })
 })
 
 describe('createProviderFactory', () => {
@@ -366,6 +442,19 @@ describe('createProviderFactory', () => {
 
     const entries = buildSessionCannedEntries(sessionTask.task, DATE, 'gemma', 'persona')
     const first = entries[0]
+    if (first === undefined) throw new Error('no canned session entry')
+
+    const chunks: string[] = []
+    for await (const chunk of provider.complete(first.request)) chunks.push(chunk.text)
+    expect(chunks.join('')).toBe(sessionTask.task.session?.recordedPersonaTurns?.[0])
+  })
+
+  it('defaults canned session style to harmony when prompt.style is omitted', async () => {
+    const minimalPrompt = manifest({
+      prompt: { currentDate: DATE } as unknown as NonNullable<RunManifest['prompt']>,
+    })
+    const provider = createProviderFactory(minimalPrompt, [sessionTask])()
+    const first = buildSessionCannedEntries(sessionTask.task, DATE, 'harmony', 'persona')[0]
     if (first === undefined) throw new Error('no canned session entry')
 
     const chunks: string[] = []

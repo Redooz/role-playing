@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { compositionScope, parseComposition, parseCompositionPath } from './composition-file.js'
-import { compositionFile, compositionSlice } from './task-tree.fixtures.js'
+import {
+  compositionFile,
+  compositionSlice,
+  simulatedCompositionFile,
+  simulatedCompositionSlice,
+} from './task-tree.fixtures.js'
 
 describe('parseComposition', () => {
   it('parses a valid composition', () => {
@@ -10,7 +15,35 @@ describe('parseComposition', () => {
     if (parsed.ok) expect(parsed.composition.unit).toBe('routing_outcome')
   })
 
+  it('parses a valid simulated_profile composition', () => {
+    const parsed = parseComposition(simulatedCompositionFile())
+
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.composition.unit).toBe('simulated_profile')
+  })
+
   it.each([
+    [
+      'a class slice inside a simulated_profile composition',
+      {
+        ...simulatedCompositionFile(),
+        splits: { calibration: { en: compositionSlice() } },
+      },
+    ],
+    [
+      'a profile slice inside a routing_outcome composition',
+      {
+        ...compositionFile(),
+        splits: { holdout: { en: simulatedCompositionSlice() } },
+      },
+    ],
+    [
+      'a negative simulated profile count',
+      {
+        ...simulatedCompositionFile(),
+        splits: { calibration: { en: simulatedCompositionSlice({ 'cooperative-b2': -1 }) } },
+      },
+    ],
     [
       'a negative count',
       {

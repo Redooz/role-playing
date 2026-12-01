@@ -224,11 +224,10 @@ describe('DirectorCoordinator', () => {
     })
   })
 
-  it('rejects non-monotonic phases and out-of-range cueNotes as invalid_output without mutating state', async () => {
+  it('rejects undeclared or backwards phases and out-of-range cueNotes as invalid_output without mutating state', async () => {
     const h = makeHarness({ clockMs: 10 })
     const badDecisions: SessionDirectorDecision[] = [
       { speaker: 'manager', nextPhase: 'unknown_phase', cue: 'concede', closure: 'already_closed' },
-      { speaker: 'manager', nextPhase: 'wrap_up', cue: 'concede', closure: 'already_closed' },
       { speaker: 'manager', cue: 'push_back', cueNote: '', closure: 'already_closed' },
       {
         speaker: 'manager',
@@ -298,6 +297,39 @@ describe('DirectorCoordinator', () => {
     expect(h.emitted.at(-1)?.type).toBe('director.fallback')
     h.coordinator.stageMessages()
     expect(h.stages.at(-1)?.phase?.id).toBe('negotiation')
+  })
+
+  it('allows a forward phase jump straight to wrap_up with closure', async () => {
+    const h = makeHarness({ clockMs: 25 })
+    h.coordinator.schedule([{ role: 'user', content: 'agreed and goodbye' }], 2)
+    h.pending[0]!.resolve({
+      speaker: 'manager',
+      nextPhase: 'wrap_up',
+      cue: 'wrap_up',
+      closure: 'already_closed',
+    })
+    await flush()
+
+    expect(h.emitted).toEqual([
+      {
+        type: 'director.decision',
+        payload: {
+          phase: 'wrap_up',
+          cue: 'wrap_up',
+          closure: 'already_closed',
+          latencyMs: 0,
+          modelId: 'test/coordinator-director',
+        },
+      },
+    ])
+    h.coordinator.stageMessages()
+    expect(h.stages.at(-1)).toEqual({
+      phase: PHASES[2],
+      cue: 'wrap_up',
+      cueNote: undefined,
+      closure: 'already_closed',
+    })
+    expect(h.onComplete).toHaveBeenCalledTimes(1)
   })
 
   it('drops stale resolutions and keeps newer in-flight calls tracked until settled or stopped', async () => {

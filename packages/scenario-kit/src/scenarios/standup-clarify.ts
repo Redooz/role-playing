@@ -53,19 +53,20 @@ export const standupClarifyScenario = defineScenario({
           id: 'opening_pushback',
           goal: 'Understand which part of the task is actually unclear.',
           resistance:
-            'Do not re-explain the whole ticket; ask the learner to name the unclear part.',
+            'Do not re-explain the whole ticket or invent retry numbers; ask the learner to name the unclear part.',
           exitSignal: 'The learner states the unclear acceptance criterion.',
         },
         {
           id: 'negotiation',
-          goal: 'Probe the concrete scope and the handoff boundary.',
-          resistance: 'Push back on vague answers about retries or UI changes.',
+          goal: 'Probe the concrete scope and handoff boundary without inventing unstated retry numbers or delays.',
+          resistance:
+            'Push back on vague answers about retries or UI changes, and never invent specific retry counts or wait intervals—ask the learner to propose defaults to confirm with product.',
           exitSignal: 'The learner names what is in scope before the demo and what is not.',
         },
         {
           id: 'wrap_up',
           goal: 'Align on the next step and close the conversation.',
-          resistance: 'Do not add new work once the boundary is agreed.',
+          resistance: 'Do not add new work or invent new numbers once the boundary is agreed.',
           exitSignal: 'The learner states the next step and confirms the boundary.',
         },
       ],
@@ -120,19 +121,20 @@ export const standupClarifyScenario = defineScenario({
           id: 'opening_pushback',
           goal: 'Understand which part of the task is actually unclear.',
           resistance:
-            'Do not re-explain the whole ticket; ask the learner to name the unclear part.',
+            'Do not re-explain the whole ticket or invent retry numbers; ask the learner to name the unclear part.',
           exitSignal: 'The learner states the unclear acceptance criterion.',
         },
         {
           id: 'negotiation',
-          goal: 'Probe the concrete scope and the handoff boundary.',
-          resistance: 'Push back on vague answers about retries or UI changes.',
+          goal: 'Probe the concrete scope and handoff boundary without inventing unstated retry numbers or delays.',
+          resistance:
+            'Push back on vague answers about retries or UI changes, and never invent specific retry counts or wait intervals—ask the learner to propose defaults to confirm with product.',
           exitSignal: 'The learner names what is in scope before the demo and what is not.',
         },
         {
           id: 'wrap_up',
           goal: 'Align on the next step and close the conversation.',
-          resistance: 'Do not add new work once the boundary is agreed.',
+          resistance: 'Do not add new work or invent new numbers once the boundary is agreed.',
           exitSignal: 'The learner states the next step and confirms the boundary.',
         },
       ],

@@ -9,6 +9,7 @@ import {
   MANIFEST_SCHEMA_VERSION,
   ManifestValidationError,
   baselineReferenceSchema,
+  directorRegistrationSchema,
   evalPurposeSchema,
   formatManifestIssue,
   graderKindSchema,
@@ -28,6 +29,7 @@ import {
   runIdentitySchema,
   runManifestSchema,
   seedRegistrationSchema,
+  simulatedUserRegistrationSchema,
   targetRegistrationSchema,
   taskSelectionSchema,
   validateManifest,
@@ -328,13 +330,16 @@ describe('metric registration fields', () => {
 })
 
 describe('invariant registration', () => {
-  it('registers the five hard invariants in order', () => {
+  it('registers the eight hard invariants in order', () => {
     expect(INVARIANT_IDS).toEqual([
       'transcript.schema_valid',
       'transcript.guard_clean',
       'transcript.seq_monotonic',
       'transcript.content_class',
       'response.plain_text',
+      'opening.no_cross_scenario_leak',
+      'director.no_hot_path_blocking',
+      'greeting.bucket_a_isolated',
     ])
   })
 
@@ -372,8 +377,8 @@ describe('invariant registration', () => {
 })
 
 describe('purpose and grader kinds', () => {
-  it('registers exactly the two eval purposes', () => {
-    expect(EVAL_PURPOSES).toEqual(['capability', 'regression'])
+  it('registers exactly the three eval purposes', () => {
+    expect(EVAL_PURPOSES).toEqual(['capability', 'regression', 'diagnostic'])
   })
 
   it.each([...EVAL_PURPOSES])('accepts the %s purpose', (purpose) => {
@@ -1125,6 +1130,62 @@ describe('multi-persona policy field', () => {
   })
 })
 
+describe('director and simulatedUser registration fields', () => {
+  it('accepts valid livekit and canned director configurations', () => {
+    expect(
+      directorRegistrationSchema.safeParse({
+        mode: 'livekit',
+        model: 'google/gemma-4-31b-it',
+        deadlineMs: 2000,
+        responseFormat: 'json_schema',
+      }).success,
+    ).toBe(true)
+    expect(
+      directorRegistrationSchema.safeParse({
+        mode: 'canned',
+        model: 'canned-director',
+        responseFormat: 'json_object',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('rejects invalid director mode, deadlineMs boundaries, empty model and unknown keys', () => {
+    expect(pathsOf(directorRegistrationSchema, { mode: 'openrouter', model: 'm' })).toContain(
+      'mode',
+    )
+    expect(pathsOf(directorRegistrationSchema, { mode: 'canned', model: '' })).toContain('model')
+    expect(
+      pathsOf(directorRegistrationSchema, { mode: 'canned', model: 'c', deadlineMs: 0 }),
+    ).toContain('deadlineMs')
+    expect(
+      pathsOf(directorRegistrationSchema, { mode: 'canned', model: 'c', deadlineMs: 30_001 }),
+    ).toContain('deadlineMs')
+    expect(
+      pathsOf(directorRegistrationSchema, {
+        mode: 'livekit',
+        model: 'google/gemma-4-31b-it',
+        responseFormat: 'text',
+      }),
+    ).toContain('responseFormat')
+    expect(
+      pathsOf(directorRegistrationSchema, { mode: 'canned', model: 'c', extra: true }),
+    ).toContain('')
+  })
+
+  it('accepts a valid simulatedUser configuration and rejects invalid bounds', () => {
+    expect(
+      simulatedUserRegistrationSchema.safeParse({
+        model: 'anthropic/claude-haiku-5.5',
+        paceMs: 0,
+      }).success,
+    ).toBe(true)
+    expect(simulatedUserRegistrationSchema.safeParse({ model: 'canned-user' }).success).toBe(true)
+    expect(pathsOf(simulatedUserRegistrationSchema, { model: '' })).toContain('model')
+    expect(pathsOf(simulatedUserRegistrationSchema, { model: 'm', paceMs: -1 })).toContain('paceMs')
+    expect(pathsOf(simulatedUserRegistrationSchema, { model: 'm', extra: true })).toContain('')
+  })
+})
+
 // ---------------------------------------------------------------------------
 // Whole-manifest fields, refinements, and issue rendering
 // ---------------------------------------------------------------------------
@@ -1265,6 +1326,40 @@ describe('manifest version and cross-field refinements', () => {
       message:
         'a capability eval must show a real improvement; set minimumDetectableEffect above 0',
     })
+
+    const diagnosticMde = loadExample()
+    ;(diagnosticMde['run'] as Record<string, unknown>)['purpose'] = 'diagnostic'
+    delete diagnosticMde['baseline']
+    ;(diagnosticMde['target'] as Record<string, unknown>)['minimumDetectableEffect'] = 0.05
+    expect(customIssue(runManifestSchema, diagnosticMde, 'target.minimumDetectableEffect')).toEqual(
+      {
+        code: 'custom',
+        path: 'target.minimumDetectableEffect',
+        message: 'a diagnostic eval has no baseline gate; set minimumDetectableEffect to 0',
+      },
+    )
+
+    const diagnosticWithBaseline = loadExample()
+    ;(diagnosticWithBaseline['run'] as Record<string, unknown>)['purpose'] = 'diagnostic'
+    expect(customIssue(runManifestSchema, diagnosticWithBaseline, 'baseline')).toEqual({
+      code: 'custom',
+      path: 'baseline',
+      message: 'a diagnostic eval measures an unbaselined first run; omit baseline',
+    })
+
+    const validDiagnostic = loadExample()
+    ;(validDiagnostic['run'] as Record<string, unknown>)['purpose'] = 'diagnostic'
+    delete validDiagnostic['baseline']
+    validDiagnostic['director'] = {
+      mode: 'canned',
+      model: 'canned-director',
+      deadlineMs: 2000,
+    }
+    validDiagnostic['simulatedUser'] = {
+      model: 'anthropic/claude-haiku-5.5',
+      paceMs: 200,
+    }
+    expect(validateManifest(validDiagnostic).ok).toBe(true)
   })
 })
 

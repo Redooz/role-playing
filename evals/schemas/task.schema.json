@@ -139,6 +139,31 @@
             "minLength": 1
           }
         },
+        "simulatedUser": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": ["cooperative-b2", "vague-hesitant-b2"]
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maxTurns": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10
+            }
+          },
+          "required": ["profile", "model", "seed", "maxTurns"],
+          "additionalProperties": false
+        },
         "recordedPersonaTurns": {
           "minItems": 1,
           "type": "array",
@@ -148,13 +173,7 @@
           }
         }
       },
-      "required": [
-        "personaId",
-        "personaVersion",
-        "scenarioId",
-        "scenarioVersion",
-        "scriptedUserTurns"
-      ],
+      "required": ["personaId", "personaVersion", "scenarioId", "scenarioVersion"],
       "additionalProperties": false
     },
     "routing": {

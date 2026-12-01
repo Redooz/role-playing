@@ -418,7 +418,7 @@ describe('createMultiPersonaDriver seed', () => {
     const events = collectEvents(driver)
 
     await driver.start()
-    await driver.send(task.session?.scriptedUserTurns[0] ?? '')
+    await driver.send(task.session?.scriptedUserTurns?.[0] ?? '')
     await driver.close()
     const granted = (await events)
       .filter((event) => event.type === 'turn.granted')

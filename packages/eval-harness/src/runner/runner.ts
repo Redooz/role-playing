@@ -8,15 +8,16 @@ import {
   type SessionEvent,
   type TranscriptRecord,
 } from '@rp/session-core'
-import type { Lang } from '../tasks/schema.js'
+import type { Lang, TaskEntry } from '../tasks/schema.js'
 import { goldenIndexByTask, loadGoldenEntries } from '../tasks/golden.js'
-import { CannedProviderMissError } from './canned-provider.js'
+import { CannedProviderMissError, type CompletionProvider } from './canned-provider.js'
 import { assertCompositionCoversSelection } from './composition-guard.js'
 import { HarnessConfigError } from './errors.js'
 import { manifestHash, parseManifest } from './manifest.js'
 import { replayTask, ReplayError } from './replay.js'
-import { runSessionTask } from './session-runner.js'
+import { runSessionTask, type SessionDirectorWiring } from './session-runner.js'
 import { speechMetricsFromRecords } from './speech.js'
+import type { TrialV1Diagnostics } from './v1-invariants.js'
 import { computePassMetrics } from './pass-k.js'
 import {
   RUN_RESULT_SCHEMA_VERSION,
@@ -47,6 +48,7 @@ import {
   createProviderFactory,
 } from './run-guards.js'
 import {
+  computeAxisPassMetrics,
   computeInvariants,
   failedTrial,
   passTrials,
@@ -87,6 +89,10 @@ export interface ExecuteRunOptions {
    * provider mode. Tests inject a factory to prove no instance is shared.
    */
   readonly providerFactory?: ProviderFactory
+  /** Optional factory building async Director wiring for single-persona sessions. */
+  readonly directorFactory?: (task: TaskEntry) => SessionDirectorWiring | undefined
+  /** Optional per-trial provider factory for simulated learner tasks. */
+  readonly simulatedUserProviderFactory?: ProviderFactory
   /** Wall clock used only for run metadata and `tWall`. */
   readonly wallClock?: () => number
   /** Code SHA to stamp into the result, when the caller can resolve one. */
@@ -113,6 +119,8 @@ export interface EvaluationRun {
   readonly tasks: readonly LoadedTask[]
   /** Raw semantic judgments from the injected grader, when it produced any. */
   readonly gradeDetails: readonly SemanticGrade[]
+  /** Per-trial V1 code diagnostics keyed by `round:lang:taskId`, when recorded. */
+  readonly v1DiagnosticsByTrial?: Readonly<Record<string, TrialV1Diagnostics>>
 }
 
 /** Execute every registered round and build the result artifact. */
@@ -153,6 +161,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
 
     for (const { task } of orderedTasks) {
       let environment: TrialEnvironment | undefined
+      let simulatedUserProvider: CompletionProvider | undefined
       const environmentSnapshot = snapshotEnvironment()
       let disposeFailure: unknown
 
@@ -170,45 +179,63 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
         })
         const trial = environment
 
-        const replayed: { records: readonly TranscriptRecord[]; jsonl: string } =
-          await withTrialTimeout(
-            trial,
-            (signal): Promise<{ records: readonly TranscriptRecord[]; jsonl: string }> => {
-              if (trial.task.mode === 'session') {
-                const currentDate = manifest.prompt?.currentDate
-                if (currentDate === undefined) {
-                  throw new HarnessConfigError(
-                    'a session task requires manifest.prompt.currentDate',
-                  )
-                }
-                return runSessionTask({
-                  runId: manifest.run.runId,
-                  executionId,
-                  task: trial.task,
-                  clock: trial.clock,
-                  provider: trial.provider,
-                  wallNow: wallClock,
-                  currentDate,
-                  promptMode: manifest.prompt?.mode ?? 'persona',
-                  promptStyle: manifest.prompt?.style ?? 'harmony',
-                  ...(manifest.multiPersona === undefined
-                    ? {}
-                    : { policy: manifest.multiPersona.policy }),
-                  signal,
-                })
-              }
+        const isSimulatedTask =
+          trial.task.mode === 'session' && trial.task.session?.simulatedUser !== undefined
+        if (isSimulatedTask) {
+          if (options.simulatedUserProviderFactory === undefined) {
+            throw new HarnessConfigError(
+              `simulated-user task ${trial.task.id} requires simulatedUserProviderFactory`,
+            )
+          }
+          simulatedUserProvider = options.simulatedUserProviderFactory()
+        }
+        const director = options.directorFactory?.(trial.task)
 
-              return replayTask({
+        const replayed: {
+          readonly records: readonly TranscriptRecord[]
+          readonly jsonl: string
+          readonly v1Diagnostics?: TrialV1Diagnostics
+        } = await withTrialTimeout(
+          trial,
+          (
+            signal,
+          ): Promise<{
+            readonly records: readonly TranscriptRecord[]
+            readonly jsonl: string
+            readonly v1Diagnostics?: TrialV1Diagnostics
+          }> => {
+            if (trial.task.mode === 'session') {
+              return runSessionTask({
                 runId: manifest.run.runId,
                 executionId,
                 task: trial.task,
                 clock: trial.clock,
                 provider: trial.provider,
                 wallNow: wallClock,
+                currentDate: manifest.prompt!.currentDate!,
+                promptMode: manifest.prompt?.mode ?? 'persona',
+                promptStyle: manifest.prompt?.style ?? 'harmony',
+                ...(manifest.multiPersona === undefined
+                  ? {}
+                  : { policy: manifest.multiPersona.policy }),
+                ...(director === undefined ? {} : { director }),
+                ...(simulatedUserProvider === undefined ? {} : { simulatedUserProvider }),
+                trialSeed: trial.seed,
                 signal,
               })
-            },
-          )
+            }
+
+            return replayTask({
+              runId: manifest.run.runId,
+              executionId,
+              task: trial.task,
+              clock: trial.clock,
+              provider: trial.provider,
+              wallNow: wallClock,
+              signal,
+            })
+          },
+        )
 
         const events: SessionEvent[] = []
         for (const record of replayed.records) {
@@ -246,6 +273,9 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
           contentClassValid,
           providerOutage: false,
           speech: speechMetricsFromRecords(replayed.records),
+          ...(replayed.v1Diagnostics === undefined
+            ? {}
+            : { v1Diagnostics: replayed.v1Diagnostics }),
           task: trial.task,
           ...(goldens.get(`${task.lang}:${task.id}`) === undefined
             ? {}
@@ -279,6 +309,21 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
         trials.push(failedTrial(round, task, error))
         roundFailed = true
       } finally {
+        if (simulatedUserProvider?.dispose !== undefined) {
+          try {
+            const disposeResult = simulatedUserProvider.dispose()
+            if (disposeResult !== undefined) {
+              const trialLabel = `${round}:${task.lang}:${task.id}`
+              await settleWithin(
+                disposeResult,
+                DISPOSE_TIMEOUT_MS,
+                `simulated-user cleanup for ${trialLabel} exceeded ${DISPOSE_TIMEOUT_MS} ms`,
+              )
+            }
+          } catch (error) {
+            disposeFailure = error
+          }
+        }
         if (environment !== undefined) {
           try {
             await settleWithin(
@@ -287,7 +332,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
               `trial ${environment.trialId} cleanup exceeded ${DISPOSE_TIMEOUT_MS} ms`,
             )
           } catch (error) {
-            disposeFailure = error
+            disposeFailure = disposeFailure ?? error
           }
         }
         environmentSnapshot.restore()
@@ -311,6 +356,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
   const gradeDetails =
     grader.details === undefined ? [] : await grader.details({ manifest, trials })
   const passMetrics = computePassMetrics(passTrials(trials, gradeDetails), 3)
+  const axisPassMetrics = computeAxisPassMetrics(trials, gradeDetails, 3)
   const invariants = computeInvariants(manifest, trials)
   const summary = summarize(manifest, trials, failedRounds)
   const providerOutages = trials.filter((trial) => trial.providerOutage).length
@@ -337,6 +383,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
     metrics,
     invariants,
     passMetrics,
+    ...(axisPassMetrics === undefined ? {} : { axisPassMetrics }),
     trials: trials.map(toTrialOutcome),
     transcripts: transcripts.map((transcript) => ({
       taskId: transcript.taskId,
@@ -351,9 +398,24 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
     finishedAt: new Date(wallClock()).toISOString(),
   }
 
+  const v1DiagnosticsEntries = trials
+    .filter((trial) => trial.v1Diagnostics !== undefined)
+    .map((trial): readonly [string, TrialV1Diagnostics] => [
+      `${trial.round}:${trial.lang}:${trial.taskId}`,
+      trial.v1Diagnostics!,
+    ])
+  const v1DiagnosticsByTrial =
+    v1DiagnosticsEntries.length === 0 ? undefined : Object.fromEntries(v1DiagnosticsEntries)
+
   // Parse the artifact we are about to persist: a result that does not satisfy
   // its own schema must never reach disk.
-  return { result: parseRunResult(result), transcripts, tasks: orderedTasks, gradeDetails }
+  return {
+    result: parseRunResult(result),
+    transcripts,
+    tasks: orderedTasks,
+    gradeDetails,
+    ...(v1DiagnosticsByTrial === undefined ? {} : { v1DiagnosticsByTrial }),
+  }
 }
 
 function shuffled<T>(items: readonly T[], rng: SeededRandom): T[] {

@@ -48,6 +48,26 @@ export function formatRunResult(result: RunResult): string[] {
     }
   }
 
+  if (result.axisPassMetrics !== undefined) {
+    lines.push('', 'per-axis reliability:')
+    for (const metric of Object.keys(result.axisPassMetrics).sort((a, b) => a.localeCompare(b))) {
+      const axisPass = result.axisPassMetrics[metric]
+      if (axisPass === undefined) continue
+      lines.push(
+        `  ${metric}: pass^1 = ${formatNumber(axisPass.pass1)}` +
+          (axisPass.passK === undefined
+            ? ''
+            : `, pass^${axisPass.k} = ${formatNumber(axisPass.passK)}`),
+      )
+      for (const task of axisPass.tasks) {
+        lines.push(
+          `    ${task.lang}/${task.taskId}: ${task.successes}/${task.trials} passed (pass^1 ${formatNumber(task.pass1)}` +
+            (task.passK === undefined ? ')' : `, pass^${axisPass.k} ${formatNumber(task.passK)})`),
+        )
+      }
+    }
+  }
+
   lines.push('', 'reasons:')
   for (const reason of result.verdict.reasons) lines.push(`  - ${reason}`)
 
