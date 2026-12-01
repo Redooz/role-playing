@@ -7,25 +7,40 @@ import {
   expectedContentClass,
   normalizedTranscriptJsonl,
   type EventPayloadFor,
+  type SessionDirectorContext,
+  type SessionDirectorPhase,
+  type SessionDirectorPort,
   type SessionEventName,
+  type SessionTurnStage,
   type TranscriptRecord,
 } from '@rp/session-core'
 import type { TaskEntry } from '../tasks/schema.js'
 import type { JevRoutingJudge } from '../jev/routing.js'
-import type { CannedEntry, CompletionProvider } from './canned-provider.js'
+import type { CompletionProvider } from './canned-provider.js'
 import { ProviderUnavailableError } from './canned-provider.js'
-import { runDeterministicRoutingReplay } from './routing.js'
+import { HarnessConfigError } from './errors.js'
+import { summarizeShadowRecords, type ShadowRecord, type ShadowSummary } from './shadow.js'
+import type { SimulatedTurnMessage } from './simulated-user.js'
 import {
-  runShadowArms,
-  summarizeShadowRecords,
-  type ShadowRecord,
-  type ShadowSummary,
-} from './shadow.js'
+  SESSION_PERSONA_MODEL,
+  SESSION_PERSONA_PROVIDER,
+  buildSessionCannedEntries,
+} from './session-canned.js'
+import {
+  computeSinglePersonaDiagnostics,
+  consumeSessionEvents,
+  createSessionClock,
+  createSessionWaitState,
+  drainPostLoopDirector,
+  resolveMaxDirectorTurns,
+  runScriptedTurnLoop,
+  runSimulatedTurnLoop,
+  spyGreetingMessagesModel,
+} from './session-v1-loop.js'
 import { createCompletionProviderTextModel } from './text-model.adapter.js'
-import { chunkText } from './replay.js'
+import type { TrialV1Diagnostics } from './v1-invariants.js'
 import {
   SessionTaskError,
-  resolveSessionPrompt,
   resolveSessionPrompts,
   type SessionPromptMode,
 } from './session-prompt.js'
@@ -42,6 +57,7 @@ export {
   type SessionPromptContext,
   type SessionPromptMode,
 } from './session-prompt.js'
+export { SESSION_PERSONA_MODEL, SESSION_PERSONA_PROVIDER, buildSessionCannedEntries }
 export type { SessionPolicyId } from './session-driver.js'
 
 /**
@@ -58,9 +74,6 @@ export type { SessionPolicyId } from './session-driver.js'
  * `@rp/pipeline`.
  */
 
-export const SESSION_PERSONA_PROVIDER = 'persona'
-export const SESSION_PERSONA_MODEL = 'canned/persona-v1'
-
 /** A response was empty after filtering: a policy violation, not an outage. */
 export class PlainTextPolicyError extends Error {
   constructor(message: string) {
@@ -72,6 +85,14 @@ export class PlainTextPolicyError extends Error {
 export interface SessionShadowOptions {
   readonly judge: JevRoutingJudge
   readonly seed: number
+  readonly deadlineMs?: number
+}
+
+export interface SessionDirectorWiring {
+  readonly director: SessionDirectorPort<unknown>
+  readonly phases: readonly SessionDirectorPhase[]
+  readonly buildInput: (context: SessionDirectorContext) => unknown
+  readonly renderCue: (stage: SessionTurnStage) => string
   readonly deadlineMs?: number
 }
 
@@ -90,6 +111,12 @@ export interface RunSessionTaskOptions {
   readonly promptStyle?: PromptStyle
   /** Live control arm or the fixed-rotation baseline. Defaults to det-persona. */
   readonly policy?: SessionPolicyId
+  /** Optional V1 async phase Director wiring for single-persona sessions. */
+  readonly director?: SessionDirectorWiring
+  /** Separate per-trial learner provider for `task.session.simulatedUser`. */
+  readonly simulatedUserProvider?: CompletionProvider
+  /** Trial-derived seed forwarded to simulated learner metadata. */
+  readonly trialSeed?: number
   /** Eval-only shadow arms; never changes a session event. */
   readonly shadow?: SessionShadowOptions
   readonly signal?: AbortSignal
@@ -108,6 +135,8 @@ export interface SessionRunResult {
   readonly promptHash: string
   /** One entry per persona; a single-persona task has exactly one. */
   readonly personaPrompts: readonly SessionPersonaPromptHash[]
+  /** V1 code diagnostics recorded on single-persona sessions. */
+  readonly v1Diagnostics?: TrialV1Diagnostics
   /** Eval-only shadow records; absent when shadow is disabled. */
   readonly shadow?: {
     readonly records: readonly ShadowRecord[]
@@ -125,6 +154,15 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     options.promptStyle ?? 'harmony',
   )
   const locale = prompts[0]!.locale
+  const simulated = task.session!.simulatedUser
+  if (simulated !== undefined && prompts.length > 1) {
+    throw new HarnessConfigError(`simulated-user session task ${task.id} supports only one persona`)
+  }
+  if (simulated !== undefined && options.simulatedUserProvider === undefined) {
+    throw new HarnessConfigError(
+      `simulated-user session task ${task.id} requires simulatedUserProvider`,
+    )
+  }
   if (
     (options.shadow !== undefined || options.policy === 'fixed-rotation') &&
     prompts.length === 1
@@ -149,24 +187,39 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     ),
   )
 
+  const greetingSpy = prompts.length === 1 ? spyGreetingMessagesModel(models[0]!) : undefined
+
+  const activeClock = createSessionClock(simulated !== undefined, clock, wallNow)
+  const directorWiring = options.director
+  const maxDirectorTurns = resolveMaxDirectorTurns(task)
+
   const driver =
     prompts.length === 1
       ? createTextSessionDriver({
           sessionId: task.id,
           lang: task.lang,
           locale,
-          personaId: task.session?.personaId ?? undefined,
-          clockMode: 'simulated',
-          clock,
-          model: models[0]!,
+          personaId: task.session!.personaId,
+          clockMode: simulated === undefined ? 'simulated' : 'wall',
+          clock: activeClock,
+          model: greetingSpy!.model,
           instructions: prompts[0]!.prompt.systemMessages.session,
           greetingInstructions: prompts[0]!.prompt.systemMessages.greeting,
+          ...(directorWiring === undefined
+            ? {}
+            : {
+                director: directorWiring.director,
+                directorPhases: directorWiring.phases,
+                buildDirectorInput: directorWiring.buildInput,
+                renderTurnCue: directorWiring.renderCue,
+                maxDirectorTurns,
+              }),
         })
       : createMultiPersonaDriver({
           task,
           prompts,
           models,
-          clock,
+          clock: activeClock,
           locale,
           policy: options.policy ?? 'det-persona',
           onContext: (context) => contexts.push(context),
@@ -183,7 +236,7 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
       runId,
       executionId,
       seq,
-      tSim: clock.now(),
+      tSim: activeClock.now(),
       tWall: wallNow(),
       kind,
       payload,
@@ -192,43 +245,68 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     seq += 1
   }
 
-  const consumer = (async () => {
-    for await (const event of driver.events) append(event.type, event.payload)
-  })()
+  const learnerHistory: SimulatedTurnMessage[] = []
+  const waitState = createSessionWaitState()
+
+  const completedPromise = 'completed' in driver ? driver.completed : undefined
+  const learnerAbortController = new AbortController()
+  const abortLearnerFromOuter = (): void => learnerAbortController.abort()
+  signal?.addEventListener('abort', abortLearnerFromOuter, { once: true })
+
+  void completedPromise?.then(() => {
+    waitState.markClosedNaturally()
+    learnerAbortController.abort()
+  })
+
+  const consumer = consumeSessionEvents(
+    driver.events,
+    (event) => append(event.type, event.payload),
+    learnerHistory,
+    waitState,
+  )
 
   const shadowRecords: ShadowRecord[] = []
+
   try {
     throwIfAborted(signal)
     await driver.start()
-    for (const turn of task.session?.scriptedUserTurns ?? []) {
-      throwIfAborted(signal)
-      await driver.send(turn)
-      if (options.shadow !== undefined) {
-        const context = contexts.at(-1)
-        if (context === undefined) {
-          throw new SessionTaskError(`task ${task.id} produced no routing context for shadow`)
-        }
-        const liveDecision = runDeterministicRoutingReplay(
-          context,
-          'persona_requests',
-          options.shadow.seed,
-        ).decision
-        const shadowRun = await runShadowArms(
-          {
-            taskId: task.id,
-            context,
-            liveDecision,
-            seed: options.shadow.seed,
-            ...(options.shadow.deadlineMs === undefined
-              ? {}
-              : { deadlineMs: options.shadow.deadlineMs }),
-          },
-          options.shadow.judge,
-        )
-        shadowRecords.push(...shadowRun.records)
-      }
-    }
+    await waitState.waitForSettledTurns(1)
+
+    const committedLearnerTurns =
+      simulated !== undefined
+        ? await runSimulatedTurnLoop({
+            task,
+            promptMeta: prompts[0]!,
+            provider: options.simulatedUserProvider!,
+            trialSeed: options.trialSeed,
+            learnerAbortSignal: learnerAbortController.signal,
+            outerSignal: signal,
+            driver,
+            learnerHistory,
+            isClosedNaturally: waitState.isClosedNaturally,
+            waitForSettledTurns: waitState.waitForSettledTurns,
+          })
+        : await runScriptedTurnLoop({
+            task,
+            driver,
+            contexts,
+            shadow: options.shadow,
+            shadowRecords,
+            signal,
+            isClosedNaturally: waitState.isClosedNaturally,
+          })
+
+    await drainPostLoopDirector({
+      closedNaturally: waitState.isClosedNaturally(),
+      hasDirector: directorWiring !== undefined,
+      committedLearnerTurns,
+      completedPromise,
+      deadlineMs: directorWiring?.deadlineMs,
+      waitState,
+      signal,
+    })
   } finally {
+    signal?.removeEventListener('abort', abortLearnerFromOuter)
     await driver.close()
     await consumer
   }
@@ -255,6 +333,16 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     }
   }
 
+  const v1Diagnostics =
+    greetingSpy !== undefined
+      ? computeSinglePersonaDiagnostics({
+          task,
+          promptMeta: prompts[0]!,
+          capturedGreetingMessages: greetingSpy.captured(),
+          records,
+        })
+      : undefined
+
   return {
     records,
     jsonl: normalizedTranscriptJsonl(records),
@@ -268,6 +356,7 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
       promptVersion: entry.prompt.promptVersion,
       promptHash: entry.prompt.promptHash,
     })),
+    ...(v1Diagnostics === undefined ? {} : { v1Diagnostics }),
     ...(options.shadow === undefined
       ? {}
       : {
@@ -276,86 +365,6 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
             summary: summarizeShadowRecords(task.id, task.lang, shadowRecords),
           },
         }),
-  }
-}
-
-/**
- * Build canned regression entries for a session task.
- *
- * The requests mirror the driver exactly: greeting pack for the first turn,
- * full pack afterwards, then assistant/user history. A recording is keyed by
- * the full request hash, so a prompt or locale change invalidates it.
- */
-export function buildSessionCannedEntries(
-  task: TaskEntry,
-  currentDate: string,
-  style: PromptStyle = 'harmony',
-  mode: SessionPromptMode = 'persona',
-): CannedEntry[] {
-  const session = task.session
-  if (task.mode !== 'session' || session === undefined) return []
-  if ((session.personaIds?.length ?? 1) > 1) {
-    throw new SessionTaskError(
-      `canned session replay does not support multi-persona task ${task.id}; use the live runner`,
-    )
-  }
-  const replies = session.recordedPersonaTurns
-  if (replies === undefined) {
-    throw new SessionTaskError(
-      `canned session replay for ${task.id} needs recordedPersonaTurns; refusing to fabricate persona output`,
-    )
-  }
-
-  const expected = session.scriptedUserTurns.length + 1
-  if (replies.length !== expected) {
-    throw new SessionTaskError(
-      `task ${task.id} has ${replies.length} recorded persona replies, expected ${expected}`,
-    )
-  }
-
-  const { prompt, locale } = resolveSessionPrompt(task, currentDate, mode, style)
-  const metadata = { lang: task.lang, locale, taskId: task.id }
-  const entries: CannedEntry[] = []
-
-  entries.push({
-    request: completionRequest(
-      [{ role: 'system', content: prompt.greetingSystemPrompt }],
-      metadata,
-    ),
-    chunks: chunkText(replies[0] as string),
-  })
-
-  let history: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-    { role: 'system', content: prompt.sessionSystemPrompt },
-  ]
-
-  for (const [index, turn] of session.scriptedUserTurns.entries()) {
-    history = [
-      ...history,
-      { role: 'assistant', content: replies[index] as string },
-      { role: 'user', content: turn },
-    ]
-    entries.push({
-      request: completionRequest(history, metadata),
-      chunks: chunkText(replies[index + 1] as string),
-    })
-  }
-
-  return entries
-}
-
-function completionRequest(
-  messages: ReadonlyArray<{
-    readonly role: 'system' | 'user' | 'assistant'
-    readonly content: string
-  }>,
-  metadata: Readonly<Record<string, string>>,
-): CannedEntry['request'] {
-  return {
-    provider: SESSION_PERSONA_PROVIDER,
-    model: SESSION_PERSONA_MODEL,
-    messages: messages.map((message) => ({ role: message.role, content: message.content })),
-    metadata,
   }
 }
 

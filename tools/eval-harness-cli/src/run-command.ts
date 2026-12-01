@@ -3,23 +3,26 @@ import {
   HarnessConfigError,
   M2_JEV_GRADER_ID,
   TURN_TAKING_GRADER_ID,
+  V1_JEV_GRADER_ID,
   buildGrades,
   createJevAxisGrader,
   createJevClient,
   createTurnTakingGrader,
+  createV1NaturalnessGrader,
   executeRun,
   formatManifestIssue,
   validateManifest,
-  type Grader,
   type RunResult,
 } from '@rp/eval-harness'
 import { assertKnownFlags } from './cli-args.js'
 import { CliUsageError } from './cli-errors.js'
 import type { CliDeps, CliIo } from './cli-contract.js'
 import { pathExists, readJsonFile, resolveCodeSha, writeRunArtifacts } from './cli-workspace.js'
+import { createDirectorFactory } from './director-factory.js'
 import { exportRun } from './export-run.js'
 import { createLiveProviderFactory } from './live-provider.js'
 import { formatRunResult } from './output.js'
+import { createSimulatedUserProviderFactory } from './simulated-user-provider.js'
 
 /**
  * The `run` command.
@@ -79,21 +82,39 @@ export async function runCommand(
           paceMs: manifest.provider.paceMs ?? 0,
         })
       : undefined)
+  const directorFactory =
+    deps.directorFactory ??
+    (manifest.director === undefined
+      ? undefined
+      : createDirectorFactory({ config: manifest.director, env }))
+  const simulatedUserProviderFactory =
+    deps.simulatedUserProviderFactory ??
+    (manifest.provider.mode === 'live' && manifest.simulatedUser !== undefined
+      ? createSimulatedUserProviderFactory({
+          model: manifest.simulatedUser.model,
+          env,
+          paceMs: manifest.simulatedUser.paceMs ?? 0,
+        })
+      : undefined)
   const grader =
     deps.grader ??
     (manifest.grader.id === M2_JEV_GRADER_ID
-      ? createJevGrader(env)
-      : manifest.grader.id === TURN_TAKING_GRADER_ID
-        ? createTurnTakingGrader()
-        : undefined)
+      ? createJevAxisGrader({ client: createOpenRouterJevClient(env) })
+      : manifest.grader.id === V1_JEV_GRADER_ID
+        ? createV1NaturalnessGrader({ client: createOpenRouterJevClient(env) })
+        : manifest.grader.id === TURN_TAKING_GRADER_ID
+          ? createTurnTakingGrader()
+          : undefined)
 
   const execution = await executeRun({
     repoRoot,
     manifest,
     wallClock: deps.wallClock,
     codeSha: deps.codeSha ?? resolveCodeSha(repoRoot),
-    ...(providerFactory === undefined ? {} : { providerFactory }),
-    ...(grader === undefined ? {} : { grader }),
+    providerFactory,
+    directorFactory,
+    simulatedUserProviderFactory,
+    grader,
   })
 
   if (execution.result.manifestHash !== validation.manifestHash) {
@@ -116,7 +137,7 @@ export async function runCommand(
     repoRoot,
     io,
     env: deps.env ?? process.env,
-    ...(deps.observerFactory === undefined ? {} : { observerFactory: deps.observerFactory }),
+    observerFactory: deps.observerFactory,
     noExport,
     requireExport,
   })
@@ -139,13 +160,13 @@ export function runExitCode(
   return requireExport && exportStatus !== 'exported' ? 3 : 0
 }
 
-/** Jev grader for the persona axes. Pinned to `typesafe/jev-1.14`. */
-function createJevGrader(env: NodeJS.ProcessEnv): Grader {
+/** OpenRouter-backed Jev client pinned to `typesafe/jev-1.14`. */
+function createOpenRouterJevClient(env: NodeJS.ProcessEnv) {
   const apiKey = env['OPENROUTER_API_KEY']
   if (apiKey === undefined || apiKey.trim() === '') {
     throw new HarnessConfigError(
       'a Jev-graded run requires OPENROUTER_API_KEY (set it in .env or the environment)',
     )
   }
-  return createJevAxisGrader({ client: createJevClient({ apiKey }) })
+  return createJevClient({ apiKey })
 }

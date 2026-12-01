@@ -10,7 +10,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { RoutingContext } from '@rp/routing-policy'
-import type { CompositionFile, CompositionSlice } from './composition-file.js'
+import type {
+  ClassCompositionFile,
+  CompositionSlice,
+  SimulatedCompositionFile,
+  SimulatedProfileSlice,
+} from './composition-file.js'
 import type { GoldenEntry, TaskEntry } from './schema.js'
 
 const tempDirs: string[] = []
@@ -61,13 +66,40 @@ export function compositionSlice(overrides: Partial<CompositionSlice> = {}): Com
 }
 
 /** A valid composition for `synthetic-routing/1.1.0`, the first version past the grandfather list. */
-export function compositionFile(overrides: Partial<CompositionFile> = {}): CompositionFile {
+export function compositionFile(
+  overrides: Partial<ClassCompositionFile> = {},
+): ClassCompositionFile {
   return {
     schemaVersion: 1,
     dataset: 'synthetic-routing',
     version: '1.1.0',
     unit: 'routing_outcome',
     splits: { holdout: { en: compositionSlice() } },
+    ...overrides,
+  }
+}
+
+export function simulatedCompositionSlice(
+  overrides: Partial<SimulatedProfileSlice['profiles']> = {},
+): SimulatedProfileSlice {
+  return {
+    profiles: {
+      'cooperative-b2': 1,
+      'vague-hesitant-b2': 1,
+      ...overrides,
+    },
+  }
+}
+
+export function simulatedCompositionFile(
+  overrides: Partial<SimulatedCompositionFile> = {},
+): SimulatedCompositionFile {
+  return {
+    schemaVersion: 1,
+    dataset: 'synthetic-1on1-naturalness',
+    version: 'v1',
+    unit: 'simulated_profile',
+    splits: { calibration: { en: simulatedCompositionSlice() } },
     ...overrides,
   }
 }

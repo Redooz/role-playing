@@ -22,6 +22,7 @@ import type { GraderRegistration } from '../runner/manifest.js'
 import type { SemanticGrade } from '../runner/grader.js'
 import type { TrialOutcome } from '../runner/results.js'
 import { executeRun, type EvaluationRun, type TrialTranscriptFile } from '../runner/runner.js'
+import type { TaskEntry } from '../tasks/schema.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../../../..')
@@ -971,5 +972,70 @@ describe('grade schemas', () => {
       ...validScore,
       raw: { probability: 1 },
     })
+  })
+
+  it('appends per-trial V1 code facts to grades.jsonl when V1 diagnostics are present', async () => {
+    const execution = await base()
+    const trial = gradedTrial(execution)
+    const sourceTask = execution.tasks.find(
+      (t) => t.task.id === trial.taskId && t.task.lang === trial.lang,
+    )!
+    const simTask: TaskEntry = {
+      ...sourceTask.task,
+      mode: 'session',
+      content: { scenarioBrief: 'Test brief', turns: [] },
+      session: {
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+        simulatedUser: {
+          profile: 'cooperative-b2',
+          model: 'anthropic/claude-haiku-5.5',
+          seed: 101,
+          maxTurns: 7,
+        },
+      },
+    }
+
+    const withDiag: EvaluationRun = {
+      ...executionWithTrial(execution, trial, []),
+      tasks: execution.tasks.map((t) =>
+        t.task.id === trial.taskId && t.task.lang === trial.lang ? { ...t, task: simTask } : t,
+      ),
+      v1DiagnosticsByTrial: {
+        [`${trial.round}:${trial.lang}:${trial.taskId}`]: {
+          scenarioId: 'request-deadline-extension',
+          openingCrossScenarioLeaks: [],
+          hotPathDirectorBlocks: 0,
+          bucketAIsolated: true,
+          endedBy: 'wrap_up',
+          learnerTurns: 4,
+          greetingTextProxyStartedMs: 12,
+          greetingTextProxyFirstChunkMs: 85,
+          greetingTextProxySessionToFirstChunkMs: 97,
+          directorDecisions: 4,
+          directorFallbacks: 1,
+          directorErrors: 0,
+          directorStaleDropped: 1,
+          directorLatenciesMs: [150, 30],
+        },
+      },
+    }
+
+    const record = buildGrades({ execution: withDiag }).records[0]!
+    const byMetric = new Map(record.scores.map((s) => [s.metric, s.value]))
+    expect(byMetric.get('opening.cross_scenario_leak_count')).toBe(0)
+    expect(byMetric.get('director.hot_path_blocking_count')).toBe(0)
+    expect(byMetric.get('greeting.bucket_a_isolation')).toBe(true)
+    expect(byMetric.get('session.ended_by_wrap_up')).toBe(true)
+    expect(byMetric.get('session.learner_turns')).toBe(4)
+    expect(byMetric.get('director.decisions_count')).toBe(4)
+    expect(byMetric.get('director.fallback_count')).toBe(1)
+    expect(byMetric.get('director.error_count')).toBe(0)
+    expect(byMetric.get('director.stale_dropped_count')).toBe(1)
+    expect(byMetric.get('greeting.text_proxy_started_ms')).toBe(12)
+    expect(byMetric.get('greeting.text_proxy_first_chunk_ms')).toBe(85)
+    expect(byMetric.get('greeting.text_proxy_session_to_first_chunk_ms')).toBe(97)
   })
 })

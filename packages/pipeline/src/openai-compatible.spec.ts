@@ -366,6 +366,9 @@ describe('OpenAI-compatible streaming', () => {
       reasoning_effort: 'low',
       include_reasoning: false,
     })
+    expect(bodyForGeneration({ reasoningEffort: 'none' })).toStrictEqual({
+      reasoning_effort: 'none',
+    })
   })
 
   it('decodes a multibyte character split across network chunks', async () => {

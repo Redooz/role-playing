@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import type { CompositionSlice } from '../tasks/composition-file.js'
+import type { CompositionSlice, SimulatedProfileSlice } from '../tasks/composition-file.js'
 import { compositionPath, parseComposition } from '../tasks/composition-file.js'
 import { isGrandfathered } from '../tasks/composition-grandfather.js'
 import {
+  declaredSimulatedSlices,
   declaredSlices,
   resolveCompositionUnits,
   sliceKey,
@@ -11,7 +12,12 @@ import {
   type CompositionTaskRecord,
 } from '../tasks/composition-units.js'
 import { LABEL_CLASSES } from '../tasks/label-class.js'
-import type { GoldenEntry, Lang, Split } from '../tasks/schema.js'
+import {
+  SIMULATED_USER_PROFILES,
+  type GoldenEntry,
+  type Lang,
+  type Split,
+} from '../tasks/schema.js'
 import { HarnessConfigError, errorMessage } from './errors.js'
 import type { LoadedTask } from './task-loader.js'
 
@@ -68,6 +74,38 @@ export async function assertCompositionCoversSelection(
     )
   }
 
+  if (composition.unit === 'simulated_profile') {
+    const declared = new Map<string, SimulatedProfileSlice>(
+      declaredSimulatedSlices(composition).map((entry) => [
+        sliceKey(entry.split, entry.lang),
+        entry.slice,
+      ]),
+    )
+    for (const { split, lang } of selectedSlices(input.tasks)) {
+      const key = sliceKey(split, lang)
+      const slice = declared.get(key)
+      if (slice === undefined) {
+        throw new HarnessConfigError(
+          `${path} does not declare ${key}; a selected split and language must be in the composition`,
+        )
+      }
+      for (const profile of SIMULATED_USER_PROFILES) {
+        if (slice.profiles[profile] === 0) continue
+        const kept = input.tasks.some(
+          ({ task }) =>
+            task.split === split &&
+            task.lang === lang &&
+            task.session?.simulatedUser?.profile === profile,
+        )
+        if (kept) continue
+        throw new HarnessConfigError(
+          `${path} declares profile "${profile}" for ${key}, but the filtered selection keeps no task with that profile`,
+        )
+      }
+    }
+    return
+  }
+
   const declared = new Map<string, CompositionSlice>(
     declaredSlices(composition).map((entry) => [sliceKey(entry.split, entry.lang), entry.slice]),
   )
@@ -117,6 +155,9 @@ function toTaskRecord(loaded: LoadedTask, dataset: string, version: string): Com
     split: loaded.task.split,
     id: loaded.task.id,
     path: loaded.relativePath,
+    ...(loaded.task.session?.simulatedUser === undefined
+      ? {}
+      : { simulatedProfile: loaded.task.session.simulatedUser.profile }),
   }
 }
 

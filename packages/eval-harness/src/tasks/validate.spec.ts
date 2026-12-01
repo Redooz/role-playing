@@ -748,4 +748,41 @@ describe('routing label registration guard', () => {
       },
     ])
   })
+
+  it('ignores a routingOutcome golden entry with no taskId and handles broken/unreadable composition files cleanly', async () => {
+    const compPath = compositionFilePath('synthetic-routing', '1.1.0')
+    const rootInvalid = await makeTree({
+      [compPath]: '{ invalid',
+      [taskPath('en', 'routing')]: routingTask(),
+      [goldenPath('en', 'unlinked')]: routingGolden({ taskId: undefined }),
+    })
+    const invalidViolations = await validateTaskTree(rootInvalid)
+    expect(
+      invalidViolations.some((v) => v.path === compPath && v.code === 'INVALID_COMPOSITION'),
+    ).toBe(true)
+    expect(invalidViolations.some((v) => v.code === 'COMPOSITION_MISSING')).toBe(false)
+
+    const rootOnlyBrokenComp = await makeTree({
+      [compPath]: '{ invalid',
+    })
+    const onlyCompViolations = await validateTaskTree(rootOnlyBrokenComp)
+    expect(
+      onlyCompViolations.some((v) => v.path === compPath && v.code === 'INVALID_COMPOSITION'),
+    ).toBe(true)
+
+    const rootDirComp = await makeTree({
+      [compPath]: '{}',
+      [taskPath('en', 'routing')]: routingTask(),
+    })
+    await chmod(join(rootDirComp, compPath), 0o000)
+    try {
+      const dirViolations = await validateTaskTree(rootDirComp)
+      expect(dirViolations.some((v) => v.path === compPath && v.code === 'UNREADABLE_FILE')).toBe(
+        true,
+      )
+      expect(dirViolations.some((v) => v.code === 'COMPOSITION_MISSING')).toBe(false)
+    } finally {
+      await chmod(join(rootDirComp, compPath), 0o600)
+    }
+  })
 })

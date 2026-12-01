@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "dataset": "synthetic-1on1-naturalness",
+  "version": "v1",
+  "unit": "simulated_profile",
+  "splits": {
+    "calibration": {
+      "en": {
+        "profiles": {
+          "cooperative-b2": 3,
+          "vague-hesitant-b2": 3
+        }
+      }
+    }
+  }
+}

@@ -78,6 +78,7 @@ function throwingGrader(message: string): Grader {
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) await rm(dir, { recursive: true, force: true })
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('runExitCode', () => {
@@ -427,5 +428,218 @@ describe('run command provider and grader selection', () => {
     await expect(readFile(join(root, 'm0-canned-replay'), 'utf8')).rejects.toMatchObject({
       code: 'ENOENT',
     })
+  })
+
+  it('requires OPENROUTER_API_KEY when selecting the V1 Jev naturalness grader and wires director/sim factories', async () => {
+    const root = await tempDir()
+    const v1Manifest = await writeManifest(root, {
+      run: { runId: 'v1-jev-check', suite: 'v1-jev-check', purpose: 'diagnostic' },
+      target: {
+        metric: 'replay.deterministic_rate',
+        direction: 'increase',
+        minimumDetectableEffect: 0,
+      },
+      grader: {
+        id: 'jev-v1-naturalness',
+        kind: 'system-one-model',
+        version: 'typesafe/jev-1.14',
+        model: 'typesafe/jev-1.14',
+      },
+      rubric: { version: 'v1-1on1-naturalness-rubric-v1' },
+      director: { mode: 'canned', model: 'canned-director', deadlineMs: 100 },
+      baseline: undefined,
+    })
+
+    const parsed = JSON.parse(await readFile(v1Manifest, 'utf8')) as Record<string, unknown>
+    delete parsed['baseline']
+    await writeFile(v1Manifest, JSON.stringify(parsed), 'utf8')
+
+    const missingKey = await invoke(['run', '--manifest', v1Manifest, '--results-root', root])
+    expect(missingKey.code).toBe(2)
+    expect(missingKey.err[0]).toContain('OPENROUTER_API_KEY')
+  })
+
+  it('wires default live persona, director, simulated user and V1 Jev grader end to end', async () => {
+    const root = await tempDir()
+    const v1Manifest = await writeManifest(root, {
+      run: { runId: 'v1-live-e2e', suite: 'v1-live-e2e', purpose: 'diagnostic' },
+      tasks: {
+        dataset: 'synthetic-1on1-naturalness',
+        version: 'v1',
+        languages: ['en'],
+        splits: ['calibration'],
+      },
+      target: {
+        metric: 'opening.scenario_fit',
+        direction: 'increase',
+        minimumDetectableEffect: 0,
+      },
+      guardrails: [{ metric: 'persona.consistency', direction: 'increase', tolerance: 0 }],
+      limits: { rounds: 1, maxFailureRate: 0 },
+      provider: {
+        mode: 'live',
+        label: 'livekit/google/gemma-4-31b-it',
+        allowLive: true,
+        paceMs: 25,
+      },
+      prompt: {
+        mode: 'persona',
+        style: 'gemma',
+        version: 'm2-prompt-gemma-v3',
+        currentDate: '2026-11-30',
+      },
+      director: {
+        mode: 'livekit',
+        model: 'google/gemma-4-31b-it',
+        deadlineMs: 1000,
+        responseFormat: 'json_schema',
+      },
+      simulatedUser: { model: 'anthropic/claude-haiku-5.5', paceMs: 25 },
+      grader: {
+        id: 'jev-v1-naturalness',
+        kind: 'system-one-model',
+        version: 'typesafe/jev-1.14',
+        model: 'typesafe/jev-1.14',
+      },
+      rubric: { version: 'v1-1on1-naturalness-rubric-v1' },
+      invariants: [
+        'transcript.schema_valid',
+        'transcript.guard_clean',
+        'transcript.seq_monotonic',
+        'transcript.content_class',
+        'response.plain_text',
+        'opening.no_cross_scenario_leak',
+        'director.no_hot_path_blocking',
+        'greeting.bucket_a_isolated',
+      ],
+    })
+    const parsed = JSON.parse(await readFile(v1Manifest, 'utf8')) as Record<string, unknown>
+    delete parsed['baseline']
+    await writeFile(v1Manifest, JSON.stringify(parsed), 'utf8')
+
+    const personaCallTimes: number[] = []
+    const simUserCallTimes: number[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          readonly stream?: boolean
+          readonly model?: string
+          readonly response_format?: unknown
+          readonly questions?: Record<string, { readonly type?: string }>
+        }
+        if (body.questions !== undefined) {
+          const answers = Object.fromEntries(
+            Object.entries(body.questions).map(([id, question]) => [
+              id,
+              question.type === 'choice'
+                ? { type: 'choice', choice: 'yes', probabilities: { yes: 0.9, no: 0.1 } }
+                : { type: 'noul', noul: 0.9 },
+            ]),
+          )
+          return Response.json({
+            id: 'jev-mock',
+            model: 'typesafe/jev-1.14',
+            answers,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          })
+        }
+        if (body.response_format !== undefined) {
+          return Response.json({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    cue: 'wrap_up',
+                    closure: 'already_closed',
+                    speaker: 'yield',
+                    cueNote: 'Confirm next steps.',
+                  }),
+                },
+              },
+            ],
+          })
+        }
+        if (body.model === 'anthropic/claude-haiku-5.5') simUserCallTimes.push(Date.now())
+        else personaCallTimes.push(Date.now())
+        const text =
+          body.model === 'anthropic/claude-haiku-5.5'
+            ? 'Thanks, I understand the next steps [cli-mock-test].'
+            : 'Hello, glad we could connect today [cli-mock-test].'
+        const sse =
+          `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n` +
+          `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n` +
+          'data: [DONE]\n\n'
+        return new Response(sse, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }),
+    )
+
+    const { code, err } = await invoke(['run', '--manifest', v1Manifest, '--results-root', root], {
+      env: {
+        LANGFUSE_ENABLED: 'false',
+        LIVEKIT_API_KEY: 'lk-test',
+        LIVEKIT_API_SECRET: 'ls-test',
+        OPENROUTER_API_KEY: 'or-test',
+      },
+    })
+
+    expect(err).toStrictEqual([])
+    expect(code).toBe(0)
+    expect(personaCallTimes.at(-1)! - personaCallTimes[0]!).toBeGreaterThanOrEqual(200)
+    expect(simUserCallTimes.at(-1)! - simUserCallTimes[0]!).toBeGreaterThanOrEqual(100)
+    const gradesJsonl = await readFile(join(root, 'v1-live-e2e', 'grades.jsonl'), 'utf8')
+    expect(gradesJsonl).toContain('"metric":"director.decisions_count","status":"graded","value":1')
+    const persisted = JSON.parse(
+      await readFile(join(root, 'v1-live-e2e', 'result.json'), 'utf8'),
+    ) as {
+      readonly manifest: { readonly grader: { readonly id: string } }
+      readonly metrics: Record<string, number>
+    }
+    expect(persisted.manifest.grader.id).toBe('jev-v1-naturalness')
+    expect(persisted.metrics['opening.scenario_fit']).toBeCloseTo(0.9)
+
+    const m2Manifest = await writeManifest(root, {
+      run: { runId: 'm2-canned-jev-check', suite: 'm2-canned-jev-check', purpose: 'regression' },
+      tasks: {
+        dataset: 'synthetic-workplace-session',
+        version: 'v1',
+        languages: ['en'],
+        splits: ['calibration'],
+        ids: ['en-b1-deadline-manager-101'],
+      },
+      target: {
+        metric: 'persona.consistency',
+        direction: 'increase',
+        minimumDetectableEffect: 0,
+      },
+      guardrails: [{ metric: 'language.quality', direction: 'increase', tolerance: 0 }],
+      baseline: {
+        runId: 'baseline-m2',
+        metrics: { 'persona.consistency': 0.8, 'language.quality': 0.8 },
+      },
+      limits: { rounds: 1, maxFailureRate: 0 },
+      provider: { mode: 'canned', label: 'canned', allowLive: false },
+      prompt: {
+        mode: 'persona',
+        style: 'gemma',
+        version: 'm2-prompt-gemma-v3',
+        currentDate: '2026-11-30',
+      },
+      grader: {
+        id: 'jev',
+        kind: 'system-one-model',
+        version: 'typesafe/jev-1.14',
+        model: 'typesafe/jev-1.14',
+      },
+      rubric: { version: 'm2-persona-rubric-v2' },
+    })
+    const m2Res = await invoke(['run', '--manifest', m2Manifest, '--results-root', root], {
+      env: { LANGFUSE_ENABLED: 'false', OPENROUTER_API_KEY: 'or-test' },
+    })
+    expect(m2Res.err).toStrictEqual([])
+    expect(m2Res.code).toBe(0)
   })
 })

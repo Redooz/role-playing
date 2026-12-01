@@ -3,6 +3,7 @@ import { HarnessConfigError } from '@rp/eval-harness'
 import type { TextModelChunk, TextModelPort } from '@rp/session-core'
 import {
   createLiveProviderFactory,
+  optionalLiveEnv,
   selectLiveProvider,
   type LiveProviderCredentials,
   type LiveProviderSelection,
@@ -781,5 +782,62 @@ describe('live provider streaming', () => {
       createModel: () => fakeModel(),
     })()
     expect(bare.dispose?.()).toBeUndefined()
+  })
+
+  it('resolves optionalLiveEnv and builds default LiveKit/OpenRouter models without throwing on construction', async () => {
+    expect(optionalLiveEnv({}, 'OPT_URL')).toBeUndefined()
+    expect(optionalLiveEnv({ OPT_URL: '   ' }, 'OPT_URL')).toBeUndefined()
+    expect(optionalLiveEnv({ OPT_URL: ' https://example.test ' }, 'OPT_URL')).toBe(
+      'https://example.test',
+    )
+
+    const livekitModel = createLiveProviderFactory({
+      label: LIVEKIT_LABEL,
+      env: { LIVEKIT_API_KEY: 'lk-key', LIVEKIT_API_SECRET: 'lk-secret' },
+      paceMs: 0,
+      retryBackoffMs: [10],
+    })()
+    expect(livekitModel.kind).toBe('live')
+    expect(livekitModel.label).toBe(LIVEKIT_LABEL)
+
+    vi.useFakeTimers()
+    try {
+      let attempts = 0
+      const retryModel = createLiveProviderFactory({
+        label: OPENROUTER_LABEL,
+        env: { OPENROUTER_API_KEY: 'or-key' },
+        paceMs: 0,
+        retryBackoffMs: [25],
+        createModel: () => ({
+          kind: 'live',
+          label: 'retry',
+          async *complete() {
+            attempts += 1
+            if (attempts === 1) {
+              const err = new Error('rate limited')
+              ;(err as unknown as { status: number }).status = 429
+              throw err
+            }
+            yield { text: 'ok', done: true }
+          },
+        }),
+      })()
+      const promise = drain(retryModel.complete(REQUEST))
+      await vi.advanceTimersByTimeAsync(24)
+      expect(attempts).toBe(1)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(promise).resolves.toBe('ok')
+      expect(attempts).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const openRouterModel = createLiveProviderFactory({
+      label: OPENROUTER_LABEL,
+      env: { OPENROUTER_API_KEY: 'or-key' },
+      paceMs: 0,
+    })()
+    expect(openRouterModel.kind).toBe('live')
+    expect(openRouterModel.label).toBe(OPENROUTER_LABEL)
   })
 })

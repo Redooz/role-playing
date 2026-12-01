@@ -20,6 +20,7 @@ manifest hash (`canonicalJson` → SHA-256) is stored with the run.
 | `m2-locale-variants-or.json`        | schema-valid | Retired OpenRouter safeguard locale probe; rejected on clarity and locale MDE.                |
 | `m2-persona-baseline-lk.json`       | schema-valid | Default LiveKit Gemma generic baseline.                                                       |
 | `m2-persona-scenarios-lk.json`      | schema-valid | Default LiveKit Gemma capability run with the `gemma` prompt pack; semantic gate provisional. |
+| `v1-1on1-naturalness-en.json`       | schema-valid | V1-D4 English 1-on-1 diagnostic over 2 simulated B2 profiles with async Director and Jev.     |
 
 The `grader.kind` field states which of the three grader types produced the
 scores: `code`, `system-one-model`, or `human`. M0 uses `code` only. A
@@ -39,6 +40,9 @@ Every manifest also declares `run.purpose`:
 - `regression` — does the agent still handle every task it used to? The primary
   axis is held at the baseline and `minimumDetectableEffect` must be `0`;
   every axis is a non-regression gate.
+- `diagnostic` — explore multi-turn behaviour and measure unbaselined metrics
+  (for example `v1-1on1-naturalness-en.json`); guardrails record values
+  alongside hard invariants without promoting a capability claim.
 
 `m0-canned-replay` is a regression eval: it protects deterministic replay.
 
