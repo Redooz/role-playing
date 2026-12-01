@@ -1,0 +1,35 @@
+{
+  "id": "en-deadline-extension-coop",
+  "lang": "en",
+  "locale": "en",
+  "mode": "session",
+  "domain": "workplace",
+  "scenarioType": "request-deadline-extension",
+  "cefrBand": "B1",
+  "speakerId": "syn-en-v1-nat-01",
+  "split": "calibration",
+  "provenance": {
+    "source": "synthetic"
+  },
+  "consentScope": "synthetic-no-consent-required",
+  "annotationVersions": {
+    "rubric": "v1-1on1-naturalness-rubric-v1",
+    "annotationGuideline": "m2-annotation-guideline-v1"
+  },
+  "content": {
+    "scenarioBrief": "A junior analyst asks their engineering manager for a two-day extension on the Q3 report with a cooperative B2 learner.",
+    "turns": []
+  },
+  "session": {
+    "personaId": "manager",
+    "personaVersion": "1.0.0",
+    "scenarioId": "request-deadline-extension",
+    "scenarioVersion": "1.0.0",
+    "simulatedUser": {
+      "profile": "cooperative-b2",
+      "model": "anthropic/claude-haiku-5.5",
+      "seed": 101,
+      "maxTurns": 7
+    }
+  }
+}

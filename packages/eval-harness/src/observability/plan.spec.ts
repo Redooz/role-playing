@@ -589,4 +589,125 @@ describe('buildObservationPlan', () => {
       new ObservationPlanError(`no loaded task matches trial 0:en:${targetTask}`),
     )
   })
+
+  it('adds directorModel, simulatedUserModel and simulated item metadata only when present', () => {
+    expect('directorModel' in plan.experiment.metadata).toBe(false)
+    expect('simulatedUserModel' in plan.experiment.metadata).toBe(false)
+    const replayItem = targetItem(plan)
+    expect('simulatedUserProfile' in replayItem.metadata).toBe(false)
+
+    const task = targetTaskEntry(execution)
+    const simulatedTask: TaskEntry = {
+      ...task,
+      mode: 'session',
+      content: { scenarioBrief: 'Ask manager for extension', turns: [] },
+      session: {
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+        simulatedUser: {
+          profile: 'vague-hesitant-b2',
+          model: 'anthropic/claude-haiku-5.5',
+          seed: 102,
+          maxTurns: 7,
+        },
+      },
+    }
+    const baseExec = withTargetTask(execution, simulatedTask)
+    const withV1Exec: EvaluationRun = {
+      ...baseExec,
+      result: {
+        ...baseExec.result,
+        manifest: {
+          ...baseExec.result.manifest,
+          director: { mode: 'livekit', model: 'google/gemma-4-31b-it', deadlineMs: 2000 },
+          simulatedUser: { model: 'anthropic/claude-haiku-5.5', paceMs: 200 },
+        },
+      },
+      v1DiagnosticsByTrial: {
+        [`0:en:${targetTask}`]: {
+          scenarioId: 'request-deadline-extension',
+          openingCrossScenarioLeaks: [],
+          hotPathDirectorBlocks: 0,
+          bucketAIsolated: true,
+          endedBy: 'wrap_up',
+          learnerTurns: 3,
+          directorDecisions: 3,
+          directorFallbacks: 0,
+          directorErrors: 0,
+          directorStaleDropped: 0,
+          directorLatenciesMs: [100],
+        },
+      },
+    }
+
+    const v1Plan = buildObservationPlan({ execution: withV1Exec, grades })
+    expect(v1Plan.experiment.metadata).toMatchObject({
+      directorModel: 'google/gemma-4-31b-it',
+      simulatedUserModel: 'anthropic/claude-haiku-5.5',
+    })
+    const v1Item = targetItem(v1Plan)
+    expect(v1Item.input.turns).toStrictEqual([])
+    expect(v1Item.metadata).toMatchObject({
+      scenarioId: 'request-deadline-extension',
+      personaId: 'manager',
+      simulatedUserProfile: 'vague-hesitant-b2',
+      simulatedUserModel: 'anthropic/claude-haiku-5.5',
+      simulatedUserMaxTurns: 7,
+      endedBy: 'wrap_up',
+    })
+
+    const fallbackSimExec = withTargetTask(execution, simulatedTask)
+    const fallbackWrapRecords = fallbackSimExec.transcripts.map((t) =>
+      t.round === 0 && t.lang === 'en' && t.taskId === targetTask
+        ? {
+            ...t,
+            records: [
+              ...t.records,
+              {
+                ...t.records[0]!,
+                seq: t.records.length,
+                kind: 'session.completed' as const,
+                payload: { reason: 'wrap_up' },
+                contentClass: 'contentFree' as const,
+              },
+            ],
+          }
+        : t,
+    )
+    const wrapPlan = buildObservationPlan({
+      execution: { ...fallbackSimExec, transcripts: fallbackWrapRecords },
+      grades,
+    })
+    expect(targetItem(wrapPlan).metadata['endedBy']).toBe('wrap_up')
+
+    const fallbackMaxRecords = fallbackSimExec.transcripts.map((t) =>
+      t.round === 0 && t.lang === 'en' && t.taskId === targetTask
+        ? {
+            ...t,
+            records: [
+              {
+                ...t.records[0]!,
+                seq: 0,
+                kind: 'session.completed' as const,
+                payload: {},
+                contentClass: 'contentFree' as const,
+              },
+            ],
+          }
+        : t,
+    )
+    const maxPlan = buildObservationPlan({
+      execution: { ...fallbackSimExec, transcripts: fallbackMaxRecords },
+      grades,
+    })
+    expect(targetItem(maxPlan).metadata['endedBy']).toBe('max_turns')
+
+    const missingTranscriptPlan = buildObservationPlan({
+      execution: { ...fallbackSimExec, transcripts: [] },
+      grades,
+    })
+    expect(targetItem(missingTranscriptPlan).metadata['endedBy']).toBe('max_turns')
+  })
 })

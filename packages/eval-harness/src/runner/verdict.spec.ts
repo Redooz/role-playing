@@ -8,6 +8,7 @@ import {
   axisStatusSchema,
   axisVerdictSchema,
   computeVerdict,
+  evaluateDiagnosticAxis,
   evaluateGuardrailAxis,
   evaluateRegressionAxis,
   evaluateTargetAxis,
@@ -1301,5 +1302,95 @@ describe('computeVerdict', () => {
       'guardrail "transcript.schema_valid_rate" was not measured',
       'the run is infrastructure-inconclusive; re-run when providers are healthy',
     ])
+  })
+})
+
+describe('diagnostic verdict and axis evaluation', () => {
+  function diagnosticManifest(): RunManifest {
+    const raw = loadRaw()
+    ;(raw['run'] as Record<string, unknown>)['purpose'] = 'diagnostic'
+    delete raw['baseline']
+    return parseManifest(raw)
+  }
+
+  it('evaluates measured diagnostic axes as pass without a baseline and missing ones as inconclusive', () => {
+    const passAxis = evaluateDiagnosticAxis(
+      'target',
+      { metric: 'opening.scenario_fit', direction: 'increase' },
+      { 'opening.scenario_fit': 0.85 },
+      0,
+    )
+    expect(passAxis).toStrictEqual({
+      kind: 'target',
+      metric: 'opening.scenario_fit',
+      direction: 'increase',
+      value: 0.85,
+      required: 0,
+      status: 'pass',
+      reason: 'target "opening.scenario_fit" measured at 0.85 (diagnostic, unbaselined)',
+    })
+
+    const missingAxis = evaluateDiagnosticAxis(
+      'guardrail',
+      { metric: 'closure.naturalness', direction: 'increase' },
+      {},
+      0.1,
+    )
+    expect(missingAxis).toStrictEqual({
+      kind: 'guardrail',
+      metric: 'closure.naturalness',
+      direction: 'increase',
+      required: 0.1,
+      status: 'inconclusive',
+      reason: 'guardrail "closure.naturalness" was not measured',
+    })
+  })
+
+  it('accepts a diagnostic run when all axes are measured and all invariants pass', () => {
+    const diagManifest = diagnosticManifest()
+    const verdict = computeVerdict({
+      manifest: diagManifest,
+      metrics: goodMetrics,
+      rounds: goodCounts,
+      invariants: diagManifest.invariants.map((id) => ({ id, ok: true })),
+      providerOutages: 0,
+    })
+
+    expect(verdict.status).toBe('accepted')
+    expect(verdict.target.status).toBe('pass')
+    expect(verdict.target.baseline).toBeUndefined()
+    expect(verdict.reasons).toStrictEqual([
+      'diagnostic run recorded "replay.deterministic_rate" at 1, 4 guardrail(s) measured and all invariants passed (not comparable as a capability gate)',
+    ])
+  })
+
+  it('rejects a diagnostic run when an invariant fails and marks outages inconclusive', () => {
+    const diagManifest = diagnosticManifest()
+    const rejected = computeVerdict({
+      manifest: diagManifest,
+      metrics: goodMetrics,
+      rounds: goodCounts,
+      invariants: diagManifest.invariants.map((id, idx) => ({ id, ok: idx !== 0 })),
+      providerOutages: 0,
+    })
+    expect(rejected.status).toBe('rejected')
+
+    const missingAxis = computeVerdict({
+      manifest: diagManifest,
+      metrics: { 'replay.deterministic_rate': 1 },
+      rounds: goodCounts,
+      invariants: diagManifest.invariants.map((id) => ({ id, ok: true })),
+      providerOutages: 0,
+    })
+    expect(missingAxis.status).toBe('inconclusive')
+
+    const outage = computeVerdict({
+      manifest: diagManifest,
+      metrics: goodMetrics,
+      rounds: { requested: 2, attempts: 2, completed: 1 },
+      invariants: diagManifest.invariants.map((id) => ({ id, ok: true })),
+      providerOutages: 1,
+    })
+    expect(outage.status).toBe('infrastructure_inconclusive')
   })
 })

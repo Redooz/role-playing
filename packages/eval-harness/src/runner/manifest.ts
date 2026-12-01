@@ -43,6 +43,9 @@ export const INVARIANT_IDS = [
   'transcript.seq_monotonic',
   'transcript.content_class',
   'response.plain_text',
+  'opening.no_cross_scenario_leak',
+  'director.no_hot_path_blocking',
+  'greeting.bucket_a_isolated',
 ] as const
 
 export const invariantIdSchema = z.enum(INVARIANT_IDS)
@@ -71,9 +74,10 @@ const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'must be a lowercase SHA
  * Why a suite runs. A capability eval asks what the agent can do well and must
  * show a real improvement on its target. A regression eval asks whether the
  * agent still handles everything it used to and only requires its primary axis
- * to hold at the baseline.
+ * to hold at the baseline. A diagnostic eval measures an unbaselined first
+ * implementation against hard invariants without fake baseline zeros.
  */
-export const EVAL_PURPOSES = ['capability', 'regression'] as const
+export const EVAL_PURPOSES = ['capability', 'regression', 'diagnostic'] as const
 
 export const evalPurposeSchema = z.enum(EVAL_PURPOSES)
 
@@ -345,6 +349,33 @@ export const multiPersonaRegistrationSchema = z.strictObject({
 
 export type MultiPersonaRegistration = z.infer<typeof multiPersonaRegistrationSchema>
 
+/**
+ * Optional V1 async phase Director wiring registered before execution.
+ *
+ * Kept optional so legacy M0–M3 manifests remain unchanged.
+ */
+export const directorRegistrationSchema = z.strictObject({
+  mode: z.enum(['livekit', 'canned']),
+  model: z.string().min(1),
+  deadlineMs: z.int().positive().max(30_000).optional(),
+  responseFormat: z.enum(['json_schema', 'json_object']).optional(),
+})
+
+export type DirectorRegistration = z.infer<typeof directorRegistrationSchema>
+
+/**
+ * Optional simulated learner configuration registered before execution (V1 D4+).
+ *
+ * Recorded in the manifest so the simulated learner model and pacing are
+ * pre-registered and hashed into `manifestHash`.
+ */
+export const simulatedUserRegistrationSchema = z.strictObject({
+  model: z.string().min(1),
+  paceMs: z.int().nonnegative().optional(),
+})
+
+export type SimulatedUserRegistration = z.infer<typeof simulatedUserRegistrationSchema>
+
 export const runManifestSchema = z
   .strictObject({
     schemaVersion: z.literal(MANIFEST_SCHEMA_VERSION),
@@ -362,6 +393,10 @@ export const runManifestSchema = z
     prompt: promptRegistrationSchema.optional(),
     /** Required when a session task lists more than one persona. */
     multiPersona: multiPersonaRegistrationSchema.optional(),
+    /** Optional V1 async phase Director configuration for 1-on-1 sessions. */
+    director: directorRegistrationSchema.optional(),
+    /** Optional simulated learner model and pacing for multi-turn live evals. */
+    simulatedUser: simulatedUserRegistrationSchema.optional(),
     baseline: baselineReferenceSchema.optional(),
   })
   .superRefine((manifest, ctx) => {
@@ -405,6 +440,22 @@ export const runManifestSchema = z
         path: ['target', 'minimumDetectableEffect'],
         message:
           'a capability eval must show a real improvement; set minimumDetectableEffect above 0',
+      })
+    }
+
+    if (manifest.run.purpose === 'diagnostic' && manifest.target.minimumDetectableEffect !== 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['target', 'minimumDetectableEffect'],
+        message: 'a diagnostic eval has no baseline gate; set minimumDetectableEffect to 0',
+      })
+    }
+
+    if (manifest.run.purpose === 'diagnostic' && manifest.baseline !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['baseline'],
+        message: 'a diagnostic eval measures an unbaselined first run; omit baseline',
       })
     }
   })

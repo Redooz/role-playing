@@ -6,6 +6,7 @@ import {
   type EvalPurpose,
   type GuardrailRegistration,
   type InvariantResult,
+  type MetricDirection,
   type RunManifest,
   type TargetRegistration,
 } from './manifest.js'
@@ -112,12 +113,21 @@ export function computeVerdict(input: VerdictInput): RunVerdict {
     return measured
   })
 
-  const target =
-    input.manifest.run.purpose === 'regression'
+  const isDiagnostic = input.manifest.run.purpose === 'diagnostic'
+  const target = isDiagnostic
+    ? evaluateDiagnosticAxis(
+        'target',
+        input.manifest.target,
+        input.metrics,
+        input.manifest.target.minimumDetectableEffect,
+      )
+    : input.manifest.run.purpose === 'regression'
       ? evaluateRegressionAxis(input.manifest.target, baselineMetrics, input.metrics)
       : evaluateTargetAxis(input.manifest.target, baselineMetrics, input.metrics)
   const guardrails = input.manifest.guardrails.map((guardrail) =>
-    evaluateGuardrailAxis(guardrail, baselineMetrics, input.metrics),
+    isDiagnostic
+      ? evaluateDiagnosticAxis('guardrail', guardrail, input.metrics, guardrail.tolerance)
+      : evaluateGuardrailAxis(guardrail, baselineMetrics, input.metrics),
   )
 
   const reasons: string[] = []
@@ -234,6 +244,9 @@ function describeStatus(
 ): string | undefined {
   switch (status) {
     case 'accepted':
+      if (purpose === 'diagnostic') {
+        return `diagnostic run recorded "${target.metric}" at ${formatNumber(target.value ?? 0)}, ${guardrails.length} guardrail(s) measured and all invariants passed (not comparable as a capability gate)`
+      }
       return purpose === 'regression'
         ? `regression axis "${target.metric}" held (delta ${formatNumber(target.delta ?? 0)}), ${guardrails.length} guardrail(s) held and all invariants passed`
         : `target "${target.metric}" improved by ${formatNumber(target.improvement ?? 0)} (required ${formatNumber(target.required)}), ${guardrails.length} guardrail(s) held and all invariants passed`
@@ -463,6 +476,37 @@ export function evaluateGuardrailAxis(
       regression > 0
         ? `guardrail "${guardrail.metric}" regressed by ${formatNumber(regression)}, within the tolerated ${formatNumber(guardrail.tolerance)}`
         : `guardrail "${guardrail.metric}" held`,
+  }
+}
+
+/** Evaluate one registered axis in a `diagnostic` run without a baseline gate. */
+export function evaluateDiagnosticAxis(
+  kind: AxisKind,
+  axis: { readonly metric: string; readonly direction: MetricDirection },
+  metrics: Readonly<Record<string, number>>,
+  required: number,
+): AxisVerdict {
+  const value = metrics[axis.metric]
+
+  if (value === undefined) {
+    return {
+      kind,
+      metric: axis.metric,
+      direction: axis.direction,
+      required,
+      status: 'inconclusive',
+      reason: `${kind} "${axis.metric}" was not measured`,
+    }
+  }
+
+  return {
+    kind,
+    metric: axis.metric,
+    direction: axis.direction,
+    value,
+    required,
+    status: 'pass',
+    reason: `${kind} "${axis.metric}" measured at ${formatNumber(value)} (diagnostic, unbaselined)`,
   }
 }
 

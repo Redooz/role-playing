@@ -1114,4 +1114,48 @@ describe('checkGoldenTaskLink', () => {
 
     expect(violations).toStrictEqual([])
   })
+
+  it('rejects speakerLabels attached to a simulated-user session task', async () => {
+    const simTask = taskEntry({
+      id: 'sim-task-001',
+      mode: 'session',
+      content: { scenarioBrief: 'A deadline extension.', turns: [] },
+      session: {
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+        simulatedUser: {
+          profile: 'cooperative-b2',
+          model: 'openrouter/anthropic/claude-haiku-5.5',
+          seed: 101,
+          maxTurns: 8,
+        },
+      },
+    })
+    const root = await makeTree({
+      [taskPath('en', 'sim')]: simTask,
+      [goldenPath('en', 'sim')]: goldenEntry({
+        id: 'golden-sim-001',
+        taskId: 'sim-task-001',
+        routingLabels: undefined,
+        dimensionScores: undefined,
+        speakerLabels: [
+          {
+            turnIndex: 0,
+            acceptablePersonaIds: ['manager'],
+            allowUserYield: false,
+            labelSource: 'agent',
+          },
+        ],
+      }),
+    })
+
+    const violations = await validateTaskTree(root)
+    expect(violations).toContainEqual({
+      path: goldenPath('en', 'sim'),
+      code: 'SPEAKER_LABEL_INVALID',
+      message: 'speakerLabels cannot annotate simulated-user task "sim-task-001"',
+    })
+  })
 })

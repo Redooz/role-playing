@@ -136,6 +136,8 @@ export const runResultSchema = z
     invariants: z.array(invariantResultSchema),
     /** Reliability view over the same trials; reported with pass^1, never alone. */
     passMetrics: passMetricsSchema.optional(),
+    /** Per-axis pass^1 and pass^k reliability readings, when per-trial grades exist. */
+    axisPassMetrics: z.record(metricNameSchema, passMetricsSchema).optional(),
     trials: z.array(trialOutcomeSchema),
     transcripts: z.array(transcriptArtifactSchema),
     summary: runSummarySchema,

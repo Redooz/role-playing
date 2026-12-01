@@ -1,5 +1,6 @@
 import { canonicalJson } from '@rp/shared'
 import {
+  evaluateDiagnosticAxis,
   evaluateGuardrailAxis,
   evaluateRegressionAxis,
   evaluateTargetAxis,
@@ -114,18 +115,39 @@ export function compareRunResults(baseline: RunResult, candidate: RunResult): Co
     }
   }
 
+  if (baseline.manifest.run.purpose === 'diagnostic') {
+    reasons.push(
+      `baseline ${baseline.runId} has purpose "diagnostic" and cannot serve as a comparison reference`,
+    )
+  }
+
+  if (candidate.manifest.run.purpose === 'diagnostic') {
+    reasons.push(
+      `candidate ${candidate.runId} has purpose "diagnostic" and cannot be promoted as a capability or regression gate`,
+    )
+  }
+
   const compatible = reasons.length === 0
 
   const candidateProblems = auditCandidate(candidate)
   reasons.push(...candidateProblems)
 
-  const target =
-    candidate.manifest.run.purpose === 'regression'
+  const isDiagnosticCandidate = candidate.manifest.run.purpose === 'diagnostic'
+  const target = isDiagnosticCandidate
+    ? evaluateDiagnosticAxis(
+        'target',
+        candidate.manifest.target,
+        candidate.metrics,
+        candidate.manifest.target.minimumDetectableEffect,
+      )
+    : candidate.manifest.run.purpose === 'regression'
       ? evaluateRegressionAxis(candidate.manifest.target, baseline.metrics, candidate.metrics)
       : evaluateTargetAxis(candidate.manifest.target, baseline.metrics, candidate.metrics)
 
   const guardrails = candidate.manifest.guardrails.map((guardrail) =>
-    evaluateGuardrailAxis(guardrail, baseline.metrics, candidate.metrics),
+    isDiagnosticCandidate
+      ? evaluateDiagnosticAxis('guardrail', guardrail, candidate.metrics, guardrail.tolerance)
+      : evaluateGuardrailAxis(guardrail, baseline.metrics, candidate.metrics),
   )
 
   if (target.status !== 'pass') reasons.push(target.reason)

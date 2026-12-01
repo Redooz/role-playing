@@ -1,0 +1,35 @@
+{
+  "id": "en-standup-clarify-vague",
+  "lang": "en",
+  "locale": "en",
+  "mode": "session",
+  "domain": "workplace",
+  "scenarioType": "clarify-task-in-standup",
+  "cefrBand": "B2",
+  "speakerId": "syn-en-v1-nat-06",
+  "split": "calibration",
+  "provenance": {
+    "source": "synthetic"
+  },
+  "consentScope": "synthetic-no-consent-required",
+  "annotationVersions": {
+    "rubric": "v1-1on1-naturalness-rubric-v1",
+    "annotationGuideline": "m2-annotation-guideline-v1"
+  },
+  "content": {
+    "scenarioBrief": "An engineer clarifies an ambiguous API-contract task with a peer in standup with an initially vague and hesitant B2 learner.",
+    "turns": []
+  },
+  "session": {
+    "personaId": "peer",
+    "personaVersion": "1.0.0",
+    "scenarioId": "clarify-task-in-standup",
+    "scenarioVersion": "1.0.0",
+    "simulatedUser": {
+      "profile": "vague-hesitant-b2",
+      "model": "anthropic/claude-haiku-5.5",
+      "seed": 302,
+      "maxTurns": 7
+    }
+  }
+}

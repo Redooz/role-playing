@@ -172,6 +172,31 @@ storing persona turns:
   it and the model generates the persona turns.
 - A replay task (`mode` omitted or `"replay"`) keeps `content.turns`.
 
+### V1 simulated-user 1-on-1 tasks (`synthetic-1on1-naturalness/v1`)
+
+V1-D4 adds `evals/tasks/synthetic-1on1-naturalness/v1` (6 calibration English
+tasks across `request-deadline-extension`, `clarify-task-in-standup`, and
+`decline-meeting-invitation`, paired with `cooperative-b2` and
+`vague-hesitant-b2` learner profiles). Instead of `scriptedUserTurns`, each
+task supplies `session.simulatedUser`:
+
+```json
+"session": {
+  "personaId": "manager",
+  "personaVersion": "1.0.0",
+  "scenarioId": "request-deadline-extension",
+  "scenarioVersion": "1.0.0",
+  "simulatedUser": {
+    "profile": "cooperative-b2",
+    "model": "anthropic/claude-haiku-5.5",
+    "seed": 101,
+    "maxTurns": 7
+  }
+}
+```
+
+Its `composition.json` declares `"unit": "simulated_profile"` with `splits.calibration.en.profiles` counts (`3` per profile), validated by `npm run validate:tasks`.
+
 ### Multi-persona session tasks (M3b)
 
 `session.personaIds` is optional and additive. When present it lists the

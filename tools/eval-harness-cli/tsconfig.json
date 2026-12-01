@@ -8,6 +8,7 @@
   "references": [
     { "path": "../../packages/shared" },
     { "path": "../../packages/session-core" },
+    { "path": "../../packages/director" },
     { "path": "../../packages/scenario-kit" },
     { "path": "../../packages/persona-kit" },
     { "path": "../../packages/eval-harness" },

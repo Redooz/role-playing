@@ -74,6 +74,26 @@ export function assertSessionPrompt(manifest: RunManifest, tasks: readonly Loade
         `multi-persona session task ${task.id} requires a registered multiPersona policy`,
       )
     }
+    if (task.session.simulatedUser !== undefined) {
+      if ((task.session.personaIds?.length ?? 1) > 1) {
+        throw new HarnessConfigError(
+          `simulated-user session task ${task.id} supports only one persona`,
+        )
+      }
+      if (manifest.provider.mode === 'live' && manifest.simulatedUser === undefined) {
+        throw new HarnessConfigError(
+          `simulated-user session task ${task.id} requires manifest.simulatedUser in live mode`,
+        )
+      }
+      if (
+        manifest.simulatedUser !== undefined &&
+        task.session.simulatedUser.model !== manifest.simulatedUser.model
+      ) {
+        throw new HarnessConfigError(
+          `task ${task.id} registers simulatedUser.model "${task.session.simulatedUser.model}", which differs from manifest.simulatedUser.model "${manifest.simulatedUser.model}"`,
+        )
+      }
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import type { Lang } from '../tasks/schema.js'
 import type { TranscriptRecord, Violation } from '@rp/session-core'
 import type { TrialSpeechMetrics } from './speech.js'
+import type { TrialV1Diagnostics } from './v1-invariants.js'
 import type { GraderKind, RunManifest } from './manifest.js'
 import type { GoldenEntry, TaskEntry } from '../tasks/schema.js'
 
@@ -32,6 +33,8 @@ export interface TrialRecord {
   readonly contentClassValid: boolean
   /** Code-based plain-text reading, when the trial produced a transcript. */
   readonly speech?: TrialSpeechMetrics
+  /** V1 code diagnostics for live 1-on-1 Director/Bucket-A runs, when collected. */
+  readonly v1Diagnostics?: TrialV1Diagnostics
   /** The loaded task, so a semantic grader can build its questions. */
   readonly task?: TaskEntry
   /** The matching golden entry for speaker labels, when one exists. */

@@ -93,6 +93,15 @@ export type {
   JevInterruptionJudge,
 } from './turn-taking.js'
 
+export {
+  V1_JEV_GRADER_ID,
+  V1_JEV_RUBRIC_VERSION,
+  V1_JEV_THRESHOLD,
+  V1_NATURALNESS_AXES,
+  createV1NaturalnessGrader,
+} from './v1-naturalness-grader.js'
+export type { V1NaturalnessAxis, V1NaturalnessGraderOptions } from './v1-naturalness-grader.js'
+
 export type {
   JevAnswer,
   JevBatchFailure,

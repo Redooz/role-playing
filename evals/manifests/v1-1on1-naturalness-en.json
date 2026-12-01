@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "3.0.0",
+  "run": {
+    "runId": "v1-1on1-naturalness-en",
+    "suite": "v1-1on1-naturalness",
+    "purpose": "diagnostic",
+    "description": "Pre-registered V1 D4 diagnostic run over 3 English 1-on-1 scenarios x 2 simulated learner profiles x 3 rounds (18 conversations) on LiveKit Inference google/gemma-4-31b-it with async Fast Director and offline Jev 5-axis naturalness rubric at provisional 0.50 line."
+  },
+  "tasks": {
+    "dataset": "synthetic-1on1-naturalness",
+    "version": "v1",
+    "languages": ["en"],
+    "splits": ["calibration"]
+  },
+  "seeds": {
+    "master": 20261130,
+    "algorithm": "mulberry32"
+  },
+  "grader": {
+    "id": "jev-v1-naturalness",
+    "kind": "system-one-model",
+    "version": "typesafe/jev-1.14",
+    "model": "typesafe/jev-1.14"
+  },
+  "rubric": {
+    "version": "v1-1on1-naturalness-rubric-v1",
+    "ids": ["v1-1on1-naturalness-rubric-v1"]
+  },
+  "limits": {
+    "rounds": 3,
+    "maxFailureRate": 0
+  },
+  "target": {
+    "metric": "opening.scenario_fit",
+    "direction": "increase",
+    "minimumDetectableEffect": 0
+  },
+  "guardrails": [
+    {
+      "metric": "persona.consistency",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "phase.resistance_progression",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "closure.naturalness",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "response.clarity",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "response.plain_text_rate",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "opening.cross_scenario_leak_count",
+      "direction": "decrease",
+      "tolerance": 0
+    },
+    {
+      "metric": "director.hot_path_blocking_count",
+      "direction": "decrease",
+      "tolerance": 0
+    },
+    {
+      "metric": "greeting.bucket_a_isolation",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "session.completed_cleanly_rate",
+      "direction": "increase",
+      "tolerance": 0
+    },
+    {
+      "metric": "director.error_rate",
+      "direction": "decrease",
+      "tolerance": 0
+    },
+    {
+      "metric": "run.failure_rate",
+      "direction": "decrease",
+      "tolerance": 0
+    }
+  ],
+  "invariants": [
+    "transcript.schema_valid",
+    "transcript.guard_clean",
+    "transcript.seq_monotonic",
+    "transcript.content_class",
+    "response.plain_text",
+    "opening.no_cross_scenario_leak",
+    "director.no_hot_path_blocking",
+    "greeting.bucket_a_isolated"
+  ],
+  "provider": {
+    "mode": "live",
+    "label": "livekit/google/gemma-4-31b-it",
+    "allowLive": true,
+    "paceMs": 300
+  },
+  "prompt": {
+    "mode": "persona",
+    "style": "gemma",
+    "version": "m2-prompt-gemma-v3",
+    "currentDate": "2026-11-30"
+  },
+  "director": {
+    "mode": "livekit",
+    "model": "google/gemma-4-31b-it",
+    "deadlineMs": 2000,
+    "responseFormat": "json_schema"
+  },
+  "simulatedUser": {
+    "model": "anthropic/claude-haiku-5.5",
+    "paceMs": 200
+  }
+}

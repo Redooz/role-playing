@@ -17,6 +17,8 @@ import {
   routingContext,
   routingGolden,
   routingTask,
+  simulatedCompositionFile,
+  simulatedCompositionSlice,
   taskEntry,
   taskPath,
 } from '../tasks/task-tree.fixtures.js'
@@ -322,5 +324,104 @@ describe('executeRun composition hook', () => {
     await expect(run).rejects.toThrow(HarnessConfigError)
     await expect(run).rejects.toThrow(/declares class "speak" for calibration\/en/u)
     expect(providerCalls).toBe(0)
+  })
+})
+
+describe('simulated_profile composition guard', () => {
+  const SIM_DATASET = 'synthetic-1on1-naturalness'
+  const SIM_VERSION = 'v1'
+  const SIM_COMPOSITION = compositionFilePath(SIM_DATASET, SIM_VERSION)
+
+  function simTask(id: string, profile: 'cooperative-b2' | 'vague-hesitant-b2'): TaskEntry {
+    return taskEntry({
+      id,
+      mode: 'session',
+      speakerId: `speaker-${id}`,
+      content: { scenarioBrief: 'A deadline extension.', turns: [] },
+      session: {
+        personaId: 'manager',
+        personaVersion: '1.0.0',
+        scenarioId: 'request-deadline-extension',
+        scenarioVersion: '1.0.0',
+        simulatedUser: {
+          profile,
+          model: 'openrouter/anthropic/claude-haiku-5.5',
+          seed: 101,
+          maxTurns: 8,
+        },
+      },
+    })
+  }
+
+  it('passes when every declared profile keeps at least one selected task', async () => {
+    const root = await makeTree({
+      [SIM_COMPOSITION]: simulatedCompositionFile(),
+    })
+
+    await expect(
+      assertCompositionCoversSelection({
+        repoRoot: root,
+        dataset: SIM_DATASET,
+        version: SIM_VERSION,
+        tasks: [
+          { task: simTask('s1', 'cooperative-b2'), relativePath: 'a.json' },
+          { task: simTask('s2', 'vague-hesitant-b2'), relativePath: 'b.json' },
+        ],
+        goldens: [],
+      }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('rejects a filtered selection that drops a declared simulated profile or slice', async () => {
+    const root = await makeTree({
+      [SIM_COMPOSITION]: simulatedCompositionFile(),
+    })
+
+    await expect(
+      assertCompositionCoversSelection({
+        repoRoot: root,
+        dataset: SIM_DATASET,
+        version: SIM_VERSION,
+        tasks: [{ task: simTask('s1', 'cooperative-b2'), relativePath: 'a.json' }],
+        goldens: [],
+      }),
+    ).rejects.toThrow(/declares profile "vague-hesitant-b2" for calibration\/en/u)
+
+    await expect(
+      assertCompositionCoversSelection({
+        repoRoot: root,
+        dataset: SIM_DATASET,
+        version: SIM_VERSION,
+        tasks: [
+          {
+            task: { ...simTask('s1', 'cooperative-b2'), split: 'holdout' },
+            relativePath: 'a.json',
+          },
+        ],
+        goldens: [],
+      }),
+    ).rejects.toThrow(/does not declare holdout\/en/u)
+  })
+
+  it('skips zero-count simulated profiles without failing', async () => {
+    const root = await makeTree({
+      [SIM_COMPOSITION]: simulatedCompositionFile({
+        splits: {
+          calibration: {
+            en: simulatedCompositionSlice({ 'cooperative-b2': 1, 'vague-hesitant-b2': 0 }),
+          },
+        },
+      }),
+    })
+
+    await expect(
+      assertCompositionCoversSelection({
+        repoRoot: root,
+        dataset: SIM_DATASET,
+        version: SIM_VERSION,
+        tasks: [{ task: simTask('s1', 'cooperative-b2'), relativePath: 'a.json' }],
+        goldens: [],
+      }),
+    ).resolves.toBeUndefined()
   })
 })

@@ -2,10 +2,13 @@ import type {
   CompositionFile,
   CompositionFileRecord,
   CompositionSlice,
+  SimulatedProfileSlice,
 } from './composition-file.js'
 import { compositionPath, parseComposition } from './composition-file.js'
 import { isGrandfathered } from './composition-grandfather.js'
 import {
+  declaredSimulatedSlices,
+  declaredSliceLocations,
   declaredSlices,
   resolveCompositionUnits,
   sliceKey,
@@ -14,6 +17,7 @@ import {
   type CompositionUnit,
 } from './composition-units.js'
 import { LABEL_CLASSES } from './label-class.js'
+import { SIMULATED_USER_PROFILES } from './schema.js'
 import type { TaskViolation } from './violations.js'
 
 /**
@@ -123,7 +127,7 @@ function reportUndeclaredSlices(
   violations: TaskViolation[],
 ): void {
   const declared = new Set(
-    declaredSlices(composition).map((entry) => sliceKey(entry.split, entry.lang)),
+    declaredSliceLocations(composition).map((entry) => sliceKey(entry.split, entry.lang)),
   )
   for (const key of [...treeSlices].sort()) {
     if (declared.has(key)) continue
@@ -141,7 +145,7 @@ function reportSlicesWithoutTasks(
   filePath: string,
   violations: TaskViolation[],
 ): void {
-  for (const { split, lang } of declaredSlices(composition)) {
+  for (const { split, lang } of declaredSliceLocations(composition)) {
     const key = sliceKey(split, lang)
     if (treeSlices.has(key)) continue
     violations.push({
@@ -160,12 +164,60 @@ function checkDeclaredSlices(
   filePath: string,
   violations: TaskViolation[],
 ): void {
+  if (composition.unit === 'simulated_profile') {
+    for (const { split, lang, slice } of declaredSimulatedSlices(composition)) {
+      const key = sliceKey(split, lang)
+      if (!treeSlices.has(key)) continue
+      const sliceTasks = pair.tasks.filter((task) => task.split === split && task.lang === lang)
+      checkSimulatedSlice(key, slice, sliceTasks, filePath, violations)
+    }
+    return
+  }
+
   const units = resolveCompositionUnits(composition.unit, pair.tasks, labels)
   for (const { split, lang, slice } of declaredSlices(composition)) {
     const key = sliceKey(split, lang)
     if (!treeSlices.has(key)) continue
     const sliceUnits = units.filter((unit) => unit.split === split && unit.lang === lang)
     checkSlice(key, slice, sliceUnits, filePath, violations)
+  }
+}
+
+function checkSimulatedSlice(
+  key: string,
+  slice: SimulatedProfileSlice,
+  tasks: readonly CompositionTaskRecord[],
+  filePath: string,
+  violations: TaskViolation[],
+): void {
+  const coop = slice.profiles['cooperative-b2']
+  const vague = slice.profiles['vague-hesitant-b2']
+  if (coop <= 0 || vague <= 0) {
+    violations.push({
+      path: filePath,
+      code: 'COMPOSITION_ONE_SIDED',
+      message: `${key} declares cooperative-b2 ${coop} and vague-hesitant-b2 ${vague}; both profiles must be greater than zero`,
+    })
+  }
+
+  for (const task of tasks) {
+    if (task.simulatedProfile !== undefined) continue
+    violations.push({
+      path: task.path,
+      code: 'COMPOSITION_MISMATCH',
+      message: `task "${task.id}" in ${key} has no simulatedUser profile`,
+    })
+  }
+
+  for (const profile of SIMULATED_USER_PROFILES) {
+    const declared = slice.profiles[profile]
+    const actual = tasks.filter((task) => task.simulatedProfile === profile).length
+    if (declared === actual) continue
+    violations.push({
+      path: filePath,
+      code: 'COMPOSITION_MISMATCH',
+      message: `profile "${profile}" for ${key} is declared as ${declared} but ${actual} task(s) exist`,
+    })
   }
 }
 

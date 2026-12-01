@@ -1,0 +1,35 @@
+{
+  "id": "en-decline-meeting-coop",
+  "lang": "en",
+  "locale": "en",
+  "mode": "session",
+  "domain": "workplace",
+  "scenarioType": "decline-meeting-invitation",
+  "cefrBand": "B2",
+  "speakerId": "syn-en-v1-nat-03",
+  "split": "calibration",
+  "provenance": {
+    "source": "synthetic"
+  },
+  "consentScope": "synthetic-no-consent-required",
+  "annotationVersions": {
+    "rubric": "v1-1on1-naturalness-rubric-v1",
+    "annotationGuideline": "m2-annotation-guideline-v1"
+  },
+  "content": {
+    "scenarioBrief": "A delivery lead declines a client's recurring design review invitation diplomatically with a cooperative B2 learner.",
+    "turns": []
+  },
+  "session": {
+    "personaId": "client",
+    "personaVersion": "1.0.0",
+    "scenarioId": "decline-meeting-invitation",
+    "scenarioVersion": "1.0.0",
+    "simulatedUser": {
+      "profile": "cooperative-b2",
+      "model": "anthropic/claude-haiku-5.5",
+      "seed": 201,
+      "maxTurns": 7
+    }
+  }
+}
