@@ -138,17 +138,31 @@ export class DirectorCoordinator<DirectorInput> {
   }
 
   #apply(decision: SessionDirectorDecision, latencyMs: number): void {
+    let nextPhaseIndex = this.#phaseIndex
     if (decision.nextPhase !== undefined) {
       const index = this.#options.phases.findIndex((phase) => phase.id === decision.nextPhase)
-      if (index !== -1) this.#phaseIndex = index
+      if (index < this.#phaseIndex || index > this.#phaseIndex + 1) {
+        this.#emitFallback('invalid_output', latencyMs)
+        return
+      }
+      nextPhaseIndex = index
     }
+    if (
+      decision.cueNote !== undefined &&
+      (decision.cueNote.length < 1 || decision.cueNote.length > 60)
+    ) {
+      this.#emitFallback('invalid_output', latencyMs)
+      return
+    }
+
+    this.#phaseIndex = nextPhaseIndex
     this.#cue = decision.cue
     this.#cueNote = decision.cueNote
     this.#closure = decision.closure
 
-    const phase = this.#options.phases[this.#phaseIndex]
+    const phase = this.#options.phases[this.#phaseIndex]!
     this.#options.emit('director.decision', {
-      ...(phase === undefined ? {} : { phase: phase.id }),
+      phase: phase.id,
       cue: decision.cue,
       ...(decision.cueNote === undefined ? {} : { cueNote: decision.cueNote }),
       closure: decision.closure,

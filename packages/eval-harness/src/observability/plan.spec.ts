@@ -346,7 +346,7 @@ describe('buildObservationPlan', () => {
       transcriptPath: `transcripts/round-0/en/${targetTask}.jsonl`,
       // Pinned from the executed transcript. The 1.4.0 pin was
       // 512cd7cf07e328e50a233744ca9e8abaf30b1d5d10966e21dc6f88e1713bdff2;
-      // the only change is the transcript schema header, now 1.5.0.
+      // the only change here is the transcript schema header, now 1.6.0.
       transcriptSha256: 'b9f43dc6b9b55c7597d914f7417f3c03e05e763aacc37727650c2dbb4b9eda29',
     })
     expect('expectedOutput' in item).toBe(false)
