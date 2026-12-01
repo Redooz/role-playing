@@ -55,21 +55,24 @@ export const declineMeetingScenario = defineScenario({
       phases: [
         {
           id: 'opening_pushback',
-          goal: 'Get a clear answer about whether the learner can attend tomorrow morning.',
-          resistance: 'Do not accept a postponement without a concrete alternative.',
-          exitSignal: 'The learner declines clearly and offers an alternative.',
+          goal: 'Get a clear answer on whether the learner can make tomorrow at 9.',
+          resistance:
+            'Do not accept a vague maybe; press for a clear answer and a specific alternative.',
+          exitSignal: 'The learner declines tomorrow at 9 clearly and proposes an alternative day.',
         },
         {
           id: 'negotiation',
-          goal: 'Agree who will attend or what update will protect your commitments.',
-          resistance: 'Push back if the alternative is vague or leaves you without an update.',
-          exitSignal: 'The learner names the owner or the update, with a time.',
+          goal: 'Agree on a specific alternative day and time that protects your commitments.',
+          resistance: 'Push back if the alternative is vague or lacks a concrete day and time.',
+          exitSignal:
+            'The learner names a specific day and time (such as Thursday at 10) and checks that it works.',
         },
         {
           id: 'wrap_up',
-          goal: 'Confirm the alternative and close the call.',
-          resistance: 'Do not leave without a confirmed next step.',
-          exitSignal: 'The learner confirms the owner or update and the timing.',
+          goal: 'Confirm the new slot and written follow-up, then close the call.',
+          resistance: 'Do not leave without a confirmed time and next step.',
+          exitSignal:
+            'The learner confirms the agreed slot and commits to sending the invitation today.',
         },
       ],
       scriptedUser: scriptedUser('decline-en', 'en', 'en', [
@@ -124,21 +127,24 @@ export const declineMeetingScenario = defineScenario({
       phases: [
         {
           id: 'opening_pushback',
-          goal: 'Get a clear answer about whether the learner can attend tomorrow morning.',
-          resistance: 'Do not accept a postponement without a concrete alternative.',
-          exitSignal: 'The learner declines clearly and offers an alternative.',
+          goal: 'Get a clear answer on whether the learner can make tomorrow at 9.',
+          resistance:
+            'Do not accept a vague maybe; press for a clear answer and a specific alternative.',
+          exitSignal: 'The learner declines tomorrow at 9 clearly and proposes an alternative day.',
         },
         {
           id: 'negotiation',
-          goal: 'Agree who will attend or what update will protect your commitments.',
-          resistance: 'Push back if the alternative is vague or leaves you without an update.',
-          exitSignal: 'The learner names the owner or the update, with a time.',
+          goal: 'Agree on a specific alternative day and time that protects your commitments.',
+          resistance: 'Push back if the alternative is vague or lacks a concrete day and time.',
+          exitSignal:
+            'The learner names a specific day and time (such as Thursday at 10) and checks that it suits you.',
         },
         {
           id: 'wrap_up',
-          goal: 'Confirm the alternative and close the call.',
-          resistance: 'Do not leave without a confirmed next step.',
-          exitSignal: 'The learner confirms the owner or update and the timing.',
+          goal: 'Confirm the new slot and written follow-up, then close the call.',
+          resistance: 'Do not leave without a confirmed time and next step.',
+          exitSignal:
+            'The learner confirms the agreed slot and commits to confirming in writing today.',
         },
       ],
       scriptedUser: scriptedUser('decline-en-gb', 'en', 'en-GB', [
