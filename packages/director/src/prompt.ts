@@ -45,7 +45,7 @@ export function buildDirectorPrompt(input: DirectorInput): string {
     '',
     'RULES',
     `- speaker must be exactly one of: ${input.eligiblePersonas.join(', ')}, or yield. Never use "learner" or "user".`,
-    '- Pick the current phase or the next one only; never go backwards or skip a phase.',
+    '- Stay on the current phase or move forward in order; never go backwards. Only jump ahead to wrap_up when the outcome is already agreed or both sides are closing.',
     '- Use wrap_up_next when the learner has agreed the outcome and one closing reply is still needed.',
     '- Use already_closed when both sides have already said goodbye and no further turn is needed.',
     '- cueNote is one short plain-text phrase; no Markdown, emoji or newlines.',

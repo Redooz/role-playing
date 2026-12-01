@@ -1,6 +1,13 @@
-import type { CompositionFile, CompositionSlice, CompositionUnitKind } from './composition-file.js'
+import type {
+  ClassCompositionFile,
+  CompositionFile,
+  CompositionSlice,
+  CompositionUnitKind,
+  SimulatedCompositionFile,
+  SimulatedProfileSlice,
+} from './composition-file.js'
 import { labelClass, type LabelClass } from './label-class.js'
-import { LANGS, SPLITS, type Lang, type Split } from './schema.js'
+import { LANGS, SPLITS, type Lang, type SimulatedUserProfile, type Split } from './schema.js'
 
 /**
  * Counting units for a composition (M3c P2).
@@ -28,6 +35,7 @@ export interface CompositionTaskRecord {
   readonly split: Split
   readonly id: string
   readonly path: string
+  readonly simulatedProfile?: SimulatedUserProfile | undefined
 }
 
 /** One golden entry in the tree; only its labels matter here. */
@@ -119,11 +127,40 @@ export interface DeclaredSlice {
   readonly slice: CompositionSlice
 }
 
-/** Every `(split, lang)` a composition declares, in a stable order. */
-export function declaredSlices(composition: CompositionFile): DeclaredSlice[] {
-  const declared: DeclaredSlice[] = []
+export interface DeclaredSimulatedSlice {
+  readonly split: Split
+  readonly lang: Lang
+  readonly slice: SimulatedProfileSlice
+}
+
+/** Every `(split, lang)` a class-based composition declares, in a stable order. */
+export function declaredSlices(composition: ClassCompositionFile): DeclaredSlice[] {
+  return collectDeclaredSlices(composition.splits)
+}
+
+/** Every `(split, lang)` a simulated-profile composition declares, in a stable order. */
+export function declaredSimulatedSlices(
+  composition: SimulatedCompositionFile,
+): DeclaredSimulatedSlice[] {
+  return collectDeclaredSlices(composition.splits)
+}
+
+/** Every `(split, lang)` location declared by any composition file. */
+export function declaredSliceLocations(
+  composition: CompositionFile,
+): Array<{ readonly split: Split; readonly lang: Lang }> {
+  return collectDeclaredSlices<unknown>(composition.splits).map(({ split, lang }) => ({
+    split,
+    lang,
+  }))
+}
+
+function collectDeclaredSlices<Slice>(
+  splits: Partial<Record<Split, Partial<Record<Lang, Slice>>>>,
+): Array<{ readonly split: Split; readonly lang: Lang; readonly slice: Slice }> {
+  const declared: Array<{ readonly split: Split; readonly lang: Lang; readonly slice: Slice }> = []
   for (const split of SPLITS) {
-    const languages = composition.splits[split]
+    const languages = splits[split]
     if (languages === undefined) continue
     for (const lang of LANGS) {
       const slice = languages[lang]

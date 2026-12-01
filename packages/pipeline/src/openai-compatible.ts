@@ -34,7 +34,7 @@ export interface OpenAiGenerationOptions {
   readonly temperature?: number
   readonly topP?: number
   readonly maxCompletionTokens?: number
-  readonly reasoningEffort?: 'low' | 'medium' | 'high'
+  readonly reasoningEffort?: 'none' | 'low' | 'medium' | 'high'
   readonly includeReasoning?: boolean
 }
 

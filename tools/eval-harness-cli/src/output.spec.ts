@@ -19,6 +19,7 @@ type RunResultView = {
   readonly summary: RunResult['summary']
   readonly transcripts: readonly unknown[]
   readonly passMetrics?: RunResult['passMetrics']
+  readonly axisPassMetrics?: RunResult['axisPassMetrics']
 }
 
 function runResult(view: RunResultView): RunResult {
@@ -246,6 +247,60 @@ describe('formatRunResult', () => {
     expect(lines).toContain('reliability: pass^1 = 0')
     expect(lines).toContain('  en/greeting-standup: 0/1 passed (pass^1 0)')
     expect(lines.some((line) => line.includes('pass^3'))).toBe(false)
+  })
+
+  it('prints per-axis reliability sorted by metric when axisPassMetrics is present', () => {
+    const result = runResult({
+      runId: 'v1-diag',
+      suite: 'v1-diag',
+      manifestHash: 'f'.repeat(64),
+      verdict: {
+        status: 'accepted',
+        target: axis({ metric: 'opening.scenario_fit', baseline: undefined }),
+        guardrails: [],
+        invariants: [{ id: 'transcript.guard_clean', ok: true }],
+        reasons: ['diagnostic accepted'],
+        providerOutages: 0,
+      },
+      metrics: { 'opening.scenario_fit': 0.9, 'closure.naturalness': 0.7 },
+      summary: {
+        requestedRounds: 3,
+        attempts: 3,
+        completed: 3,
+        failed: 0,
+        failureRate: 0,
+        trials: 3,
+        failedTrials: 0,
+      },
+      transcripts: [{}],
+      axisPassMetrics: {
+        'opening.scenario_fit': {
+          k: 3,
+          pass1: 1,
+          passK: 1,
+          tasks: [{ lang: 'en', taskId: 'task-1', trials: 3, successes: 3, pass1: 1, passK: 1 }],
+        },
+        'closure.naturalness': {
+          k: 3,
+          pass1: 0.666667,
+          tasks: [{ lang: 'en', taskId: 'task-1', trials: 3, successes: 2, pass1: 0.666667 }],
+        },
+        'sparse.missing': undefined as unknown as NonNullable<RunResult['axisPassMetrics']>[string],
+      },
+    })
+
+    const lines = formatRunResult(result)
+    const reliabilityIndex = lines.indexOf('per-axis reliability:')
+    expect(reliabilityIndex).toBeGreaterThan(0)
+    expect(lines[reliabilityIndex - 1]).toBe('')
+    expect(lines).not.toContain('  sparse.missing:')
+    expect(lines).toContain('  closure.naturalness: pass^1 = 0.666667')
+    expect(lines).toContain('    en/task-1: 2/3 passed (pass^1 0.666667)')
+    expect(lines).toContain('  opening.scenario_fit: pass^1 = 1, pass^3 = 1')
+    expect(lines).toContain('    en/task-1: 3/3 passed (pass^1 1, pass^3 1)')
+    expect(lines.indexOf('  closure.naturalness: pass^1 = 0.666667')).toBeLessThan(
+      lines.indexOf('  opening.scenario_fit: pass^1 = 1, pass^3 = 1'),
+    )
   })
 })
 

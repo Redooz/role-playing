@@ -116,17 +116,12 @@ export async function validateTaskTree(rootDir: string): Promise<TaskViolation[]
       }
       // A file that failed to parse still counts as declared, so the pair is not
       // reported twice as missing; the parse error is already a violation.
-      compositions.set(
-        composition.scope,
-        raw.violation === undefined
-          ? {
-              path,
-              dataset: composition.dataset,
-              version: composition.version,
-              value: raw.value,
-            }
-          : { path, dataset: composition.dataset, version: composition.version },
-      )
+      compositions.set(composition.scope, {
+        path,
+        dataset: composition.dataset,
+        version: composition.version,
+        value: raw.value,
+      })
       continue
     }
     if (path.endsWith(`/${COMPOSITION_FILE_NAME}`)) {
@@ -190,6 +185,9 @@ export async function validateTaskTree(rootDir: string): Promise<TaskViolation[]
       split: entry.split,
       id: entry.id,
       path,
+      ...(entry.session?.simulatedUser === undefined
+        ? {}
+        : { simulatedProfile: entry.session.simulatedUser.profile }),
     })
     checkSessionReferences(entry, path, violations)
     checkRoutingReferences(entry, path, violations)

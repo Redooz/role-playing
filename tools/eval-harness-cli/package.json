@@ -20,8 +20,11 @@
     "@opentelemetry/resources": "2.5.0",
     "@opentelemetry/sdk-node": "0.211.0",
     "@opentelemetry/sdk-trace-base": "2.5.0",
+    "@rp/director": "*",
     "@rp/eval-harness": "*",
+    "@rp/persona-kit": "*",
     "@rp/pipeline": "*",
+    "@rp/scenario-kit": "*",
     "@rp/session-core": "*",
     "@rp/shared": "*",
     "zod": "^4.6.7"

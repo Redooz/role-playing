@@ -167,8 +167,8 @@ export function buildObservationPlan(options: BuildObservationPlanOptions): Obse
           ? {}
           : { scenarioBrief: task.content.scenarioBrief }),
         turns:
-          task.mode === 'session' && task.session !== undefined
-            ? task.session.scriptedUserTurns.map((text, index) => ({
+          task.session !== undefined
+            ? (task.session.scriptedUserTurns ?? []).map((text, index) => ({
                 index,
                 role: 'user' as const,
                 text,
@@ -219,6 +219,18 @@ export function buildObservationPlan(options: BuildObservationPlanOptions): Obse
         ...(trial.transcriptSha256 === undefined
           ? {}
           : { transcriptSha256: trial.transcriptSha256 }),
+        ...(task.session?.simulatedUser !== undefined
+          ? {
+              scenarioId: task.session.scenarioId,
+              personaId: task.session.personaId,
+              simulatedUserProfile: task.session.simulatedUser.profile,
+              simulatedUserModel: task.session.simulatedUser.model,
+              simulatedUserMaxTurns: task.session.simulatedUser.maxTurns,
+              endedBy:
+                execution.v1DiagnosticsByTrial?.[itemId]?.endedBy ??
+                endedByFromRecords(transcriptFile?.records ?? []),
+            }
+          : {}),
       },
       trace: {
         name: itemId,
@@ -252,6 +264,10 @@ export function buildObservationPlan(options: BuildObservationPlanOptions): Obse
         seed: manifest.seeds.master,
         rounds: manifest.limits.rounds,
         ...(result.versions.codeSha === undefined ? {} : { codeSha: result.versions.codeSha }),
+        ...(manifest.director === undefined ? {} : { directorModel: manifest.director.model }),
+        ...(manifest.simulatedUser === undefined
+          ? {}
+          : { simulatedUserModel: manifest.simulatedUser.model }),
       },
     },
     items,
@@ -312,4 +328,11 @@ function requireTask(index: Map<string, TaskEntry>, trial: TrialOutcome): TaskEn
     )
   }
   return task
+}
+
+function endedByFromRecords(records: readonly TranscriptRecord[]): 'wrap_up' | 'max_turns' {
+  const completed = records.findLast((record) => record.kind === 'session.completed')
+  if (completed === undefined) return 'max_turns'
+  const reason = (completed.payload as { readonly reason?: unknown }).reason
+  return reason === 'wrap_up' ? 'wrap_up' : 'max_turns'
 }

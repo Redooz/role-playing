@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { canonicalJson, sha256Hex } from '@rp/shared'
@@ -101,6 +102,8 @@ describe('executeRun (gate G1)', () => {
     const result = execution.result
 
     expect(result.verdict.status).toBe('accepted')
+    expect('v1DiagnosticsByTrial' in execution).toBe(false)
+    expect('axisPassMetrics' in result).toBe(false)
     expect(result.manifestHash).toBe(manifestHash(manifest))
     expect(result.manifest).toEqual(manifest)
     expect(result.schemaVersion).toBe('3.0.0')
@@ -981,5 +984,261 @@ describe('executeRun session prompt wiring', () => {
     expect(fixedRotation.result.trials[0]?.ok).toBe(true)
     expect(detPersona.result.trials[0]?.ok).toBe(true)
     expect(fixedRotation.transcripts[0]?.jsonl).not.toBe(detPersona.transcripts[0]?.jsonl)
+  })
+})
+
+describe('executeRun simulated-user, directorFactory and axisPassMetrics wiring', () => {
+  function setupSimulatedWorkspace(): string {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'rp-v1-runner-'))
+    const taskDir = join(tempRoot, 'evals/tasks/sim-naturalness/v1/en')
+    mkdirSync(taskDir, { recursive: true })
+    writeFileSync(
+      join(tempRoot, 'evals/tasks/sim-naturalness/v1/composition.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        dataset: 'sim-naturalness',
+        version: 'v1',
+        unit: 'simulated_profile',
+        splits: {
+          calibration: {
+            en: { profiles: { 'cooperative-b2': 1, 'vague-hesitant-b2': 1 } },
+          },
+        },
+      }),
+    )
+
+    for (const [id, profile] of [
+      ['en-sim-coop', 'cooperative-b2'],
+      ['en-sim-vague', 'vague-hesitant-b2'],
+    ] as const) {
+      writeFileSync(
+        join(taskDir, `${id}.json`),
+        JSON.stringify({
+          id,
+          lang: 'en',
+          locale: 'en',
+          mode: 'session',
+          domain: 'workplace',
+          scenarioType: 'request-deadline-extension',
+          cefrBand: 'B1',
+          speakerId: 'syn-sim-1',
+          split: 'calibration',
+          provenance: { source: 'synthetic' },
+          consentScope: 'synthetic-no-consent-required',
+          annotationVersions: {
+            rubric: 'v1-1on1-naturalness-rubric-v1',
+            annotationGuideline: 'm2-annotation-guideline-v1',
+          },
+          content: { scenarioBrief: 'Ask for a deadline extension.', turns: [] },
+          session: {
+            personaId: 'manager',
+            personaVersion: '1.0.0',
+            scenarioId: 'request-deadline-extension',
+            scenarioVersion: '1.0.0',
+            simulatedUser: {
+              profile,
+              model: 'canned-user',
+              seed: 101,
+              maxTurns: 2,
+            },
+          },
+        }),
+      )
+    }
+
+    return tempRoot
+  }
+
+  function simManifest(): Record<string, unknown> {
+    return {
+      schemaVersion: '3.0.0',
+      run: { runId: 'sim-diag', suite: 'sim-diag', purpose: 'diagnostic' },
+      tasks: {
+        dataset: 'sim-naturalness',
+        version: 'v1',
+        languages: ['en'],
+        splits: ['calibration'],
+      },
+      seeds: { master: 17, algorithm: 'mulberry32' },
+      grader: { id: 'axis-grader', kind: 'code', version: '1.0.0' },
+      rubric: { version: 'v1-1on1-naturalness-rubric-v1' },
+      limits: { rounds: 1, maxFailureRate: 0 },
+      target: { metric: 'opening.scenario_fit', direction: 'increase', minimumDetectableEffect: 0 },
+      guardrails: [
+        { metric: 'director.hot_path_blocking_count', direction: 'decrease', tolerance: 0 },
+      ],
+      invariants: [
+        'transcript.schema_valid',
+        'response.plain_text',
+        'opening.no_cross_scenario_leak',
+        'director.no_hot_path_blocking',
+        'greeting.bucket_a_isolated',
+      ],
+      provider: { mode: 'live', label: 'canned-persona', allowLive: true },
+      prompt: {
+        mode: 'persona',
+        style: 'harmony',
+        version: SESSION_PROMPT_TEMPLATE_VERSION,
+        currentDate: SESSION_DATE,
+      },
+      director: { mode: 'canned', model: 'canned-director', deadlineMs: 100 },
+      simulatedUser: { model: 'canned-user', paceMs: 0 },
+    }
+  }
+
+  it('wires simulatedUserProviderFactory, disposes per trial, populates V1 invariants and axisPassMetrics', async () => {
+    const tempRoot = setupSimulatedWorkspace()
+    try {
+      let createdSimProviders = 0
+      let disposedSimProviders = 0
+      const grader: Grader = {
+        id: 'axis-grader',
+        kind: 'code',
+        version: '1.0.0',
+        rubricVersion: 'v1-1on1-naturalness-rubric-v1',
+        async score(ctx) {
+          expect(ctx.trials.every((t) => t.v1Diagnostics !== undefined)).toBe(true)
+          return { 'opening.scenario_fit': 0.9, 'director.hot_path_blocking_count': 0 }
+        },
+        async details(ctx): Promise<readonly SemanticGrade[]> {
+          return ctx.trials.map((t) => ({
+            trialId: `${t.round}:${t.lang}:${t.taskId}`,
+            axis: 'opening.scenario_fit',
+            metric: 'opening.scenario_fit',
+            question: 'Does the opening fit the scenario?',
+            probability: t.taskId === 'en-sim-coop' ? 0.9 : 0.4,
+            threshold: 0.5,
+            distribution: { yes: 0.9, no: 0.1 },
+            servedModel: 'typesafe/jev-1.14',
+            cacheHit: false,
+          }))
+        },
+      }
+
+      const execution = await executeRun({
+        repoRoot: tempRoot,
+        manifest: simManifest(),
+        grader,
+        wallClock: fixedWallClock,
+        providerFactory: () => ({
+          kind: 'canned',
+          label: 'canned-persona',
+          async *complete() {
+            yield { text: 'Hi, how is the report going?', done: true }
+          },
+        }),
+        simulatedUserProviderFactory: () => {
+          createdSimProviders += 1
+          return {
+            kind: 'canned',
+            label: 'canned-user',
+            async *complete() {
+              yield { text: 'Everything is on track for Friday.', done: true }
+            },
+            dispose() {
+              disposedSimProviders += 1
+              return Promise.resolve()
+            },
+          }
+        },
+        directorFactory: () => ({
+          director: {
+            modelId: 'canned-director',
+            async decide() {
+              return {
+                speaker: 'manager',
+                nextPhase: 'wrap_up',
+                cue: 'wrap_up',
+                closure: 'wrap_up_next',
+              }
+            },
+          },
+          phases: [
+            { id: 'opening_pushback', goal: 'G1', resistance: 'R1', exitSignal: 'E1' },
+            { id: 'wrap_up', goal: 'G2', resistance: 'R2', exitSignal: 'E2' },
+          ],
+          buildInput: (ctx) => ctx,
+          renderCue: (stage) => stage.cue,
+          deadlineMs: 100,
+        }),
+      })
+
+      expect(execution.result.verdict.status).toBe('accepted')
+      expect(execution.result.invariants.every((inv) => inv.ok)).toBe(true)
+      expect(createdSimProviders).toBe(2)
+      expect(disposedSimProviders).toBe(2)
+      expect('v1DiagnosticsByTrial' in execution).toBe(true)
+      expect(execution.v1DiagnosticsByTrial?.['0:en:en-sim-coop']?.directorDecisions).toBe(1)
+      expect(execution.result.axisPassMetrics?.['opening.scenario_fit']?.pass1).toBe(0.5)
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('requires simulatedUserProviderFactory before calling providerFactory and records dispose failures', async () => {
+    const tempRoot = setupSimulatedWorkspace()
+    try {
+      let createdPersonaProviders = 0
+      await expect(
+        executeRun({
+          repoRoot: tempRoot,
+          manifest: simManifest(),
+          grader: {
+            id: 'axis-grader',
+            kind: 'code',
+            version: '1.0.0',
+            async score() {
+              return {}
+            },
+          },
+          wallClock: fixedWallClock,
+          providerFactory: () => {
+            createdPersonaProviders += 1
+            return recordingProvider()
+          },
+        }),
+      ).rejects.toThrow('simulated-user task en-sim-coop requires simulatedUserProviderFactory')
+      expect(createdPersonaProviders).toBe(1)
+
+      const failedDispose = await executeRun({
+        repoRoot: tempRoot,
+        manifest: {
+          ...simManifest(),
+          limits: { rounds: 1, maxFailureRate: 1 },
+        },
+        grader: {
+          id: 'axis-grader',
+          kind: 'code',
+          version: '1.0.0',
+          async score() {
+            return { 'opening.scenario_fit': 0.9, 'director.hot_path_blocking_count': 0 }
+          },
+        },
+        wallClock: fixedWallClock,
+        providerFactory: () => ({
+          kind: 'canned',
+          label: 'canned-persona',
+          async *complete() {
+            yield { text: 'Hi, how is the report going?', done: true }
+          },
+        }),
+        simulatedUserProviderFactory: () => ({
+          kind: 'canned',
+          label: 'failing-dispose-user',
+          async *complete() {
+            yield { text: 'Everything is on track for Friday.', done: true }
+          },
+          dispose: async () => {
+            throw new Error('sim dispose blew up')
+          },
+        }),
+      })
+      expect(failedDispose.result.summary.failedTrials).toBe(2)
+      expect(
+        failedDispose.result.trials.every((t) => !t.ok && t.error === 'sim dispose blew up'),
+      ).toBe(true)
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
   })
 })

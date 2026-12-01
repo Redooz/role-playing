@@ -61,19 +61,16 @@ describe('parseDirectorDecision', () => {
     ).toThrow(/undeclared phase/u)
   })
 
-  it('rejects a backwards or skipping phase move', () => {
+  it('rejects a backwards phase move', () => {
     expect(() =>
       parse(
         { speaker: 'manager', nextPhase: 'opening_pushback', cue: 'probe', closure: 'none' },
         { currentPhase: 'negotiation' },
       ),
     ).toThrow(/not monotonic/u)
-    expect(() =>
-      parse({ speaker: 'manager', nextPhase: 'wrap_up', cue: 'probe', closure: 'none' }),
-    ).toThrow(/not monotonic/u)
   })
 
-  it('allows staying on the current phase or advancing one step', () => {
+  it('allows staying on the current phase or advancing forward (including jumping to wrap_up)', () => {
     expect(
       parse({ speaker: 'manager', nextPhase: 'opening_pushback', cue: 'probe', closure: 'none' })
         .nextPhase,
@@ -82,6 +79,10 @@ describe('parseDirectorDecision', () => {
       parse({ speaker: 'manager', nextPhase: 'negotiation', cue: 'probe', closure: 'none' })
         .nextPhase,
     ).toBe('negotiation')
+    expect(
+      parse({ speaker: 'manager', nextPhase: 'wrap_up', cue: 'wrap_up', closure: 'wrap_up_next' })
+        .nextPhase,
+    ).toBe('wrap_up')
   })
 
   it('accepts any declared phase when the current phase is unknown', () => {

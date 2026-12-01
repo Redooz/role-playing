@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { declaredSlices, resolveCompositionUnits, sliceKey } from './composition-units.js'
-import { compositionFile, compositionSlice, goldenPath, taskPath } from './task-tree.fixtures.js'
+import {
+  declaredSimulatedSlices,
+  declaredSliceLocations,
+  declaredSlices,
+  resolveCompositionUnits,
+  sliceKey,
+} from './composition-units.js'
+import {
+  compositionFile,
+  compositionSlice,
+  goldenPath,
+  simulatedCompositionFile,
+  simulatedCompositionSlice,
+  taskPath,
+} from './task-tree.fixtures.js'
 
 const ROUTING_DATASET = 'synthetic-routing'
 const ROUTING_VERSION = '1.1.0'
@@ -18,6 +31,29 @@ describe('declaredSlices', () => {
       'calibration/fr',
       'holdout/en',
       'holdout/fr',
+    ])
+  })
+
+  it('lists simulated profile slices and locations in split then language order', () => {
+    const composition = simulatedCompositionFile({
+      splits: {
+        calibration: { en: simulatedCompositionSlice({ 'cooperative-b2': 3 }) },
+        holdout: { fr: simulatedCompositionSlice() },
+      },
+    })
+
+    expect(
+      declaredSimulatedSlices(composition).map((entry) => ({
+        key: sliceKey(entry.split, entry.lang),
+        coop: entry.slice.profiles['cooperative-b2'],
+      })),
+    ).toEqual([
+      { key: 'calibration/en', coop: 3 },
+      { key: 'holdout/fr', coop: 1 },
+    ])
+    expect(declaredSliceLocations(composition)).toEqual([
+      { split: 'calibration', lang: 'en' },
+      { split: 'holdout', lang: 'fr' },
     ])
   })
 })
