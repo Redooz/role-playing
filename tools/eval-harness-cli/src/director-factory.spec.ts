@@ -53,6 +53,7 @@ describe('createDirectorFactory', () => {
         return { speaker: 'manager', cue: 'probe', closure: 'none' }
       },
     }
+    let calls = 0
     const factory = createDirectorFactory({
       config: {
         mode: 'livekit',
@@ -65,11 +66,17 @@ describe('createDirectorFactory', () => {
         LIVEKIT_API_SECRET: '  lk-sec  ',
       },
       createDirector: (opts) => {
+        calls += 1
         captured.push(opts)
-        return fakePort
+        return { ...fakePort }
       },
     })
 
+    expect(calls).toBe(0)
+    const wiring = factory(sessionTask())
+    const wiringSecond = factory(sessionTask())
+    expect(calls).toBe(2)
+    expect(wiringSecond?.director).not.toBe(wiring?.director)
     expect(captured).toStrictEqual([
       {
         apiKey: 'lk-key',
@@ -79,9 +86,15 @@ describe('createDirectorFactory', () => {
         deadlineMs: 1500,
         responseFormat: 'json_object',
       },
+      {
+        apiKey: 'lk-key',
+        apiSecret: 'lk-sec',
+        model: 'google/gemma-4-31b-it',
+        baseUrl: LIVEKIT_INFERENCE_DEFAULT_BASE_URL,
+        deadlineMs: 1500,
+        responseFormat: 'json_object',
+      },
     ])
-
-    const wiring = factory(sessionTask())
     expect(wiring).toBeDefined()
     expect(wiring!.deadlineMs).toBe(1500)
     expect(wiring!.phases.length).toBeGreaterThanOrEqual(2)

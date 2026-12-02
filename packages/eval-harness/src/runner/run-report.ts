@@ -198,7 +198,19 @@ export function computeAxisPassMetrics(
 
   const result: Record<string, PassMetrics> = {}
   for (const metric of [...byMetric.keys()].sort((left, right) => left.localeCompare(right))) {
-    result[metric] = computePassMetrics(passTrials(trials, byMetric.get(metric)!), k)
+    const metricDetails = byMetric.get(metric)!
+    const gradedIds = new Set(metricDetails.map((detail) => detail.trialId))
+    const gradedGroups = new Set<string>()
+    for (const trial of trials) {
+      if (gradedIds.has(`${trial.round}:${trial.lang}:${trial.taskId}`)) {
+        gradedGroups.add(`${trial.lang}:${trial.taskId}`)
+      }
+    }
+    const relevantTrials = trials.filter((trial) => {
+      const id = `${trial.round}:${trial.lang}:${trial.taskId}`
+      return gradedIds.has(id) || (!trial.ok && gradedGroups.has(`${trial.lang}:${trial.taskId}`))
+    })
+    result[metric] = computePassMetrics(passTrials(relevantTrials, metricDetails), k)
   }
   return result
 }

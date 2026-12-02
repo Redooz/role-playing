@@ -678,4 +678,18 @@ describe('diagnostic run comparison refusal', () => {
       `candidate ${diag.runId} has purpose "diagnostic" and cannot be promoted as a capability or regression gate`,
     )
   })
+
+  it('is incompatible when simulatedUser registration differs', () => {
+    const baselineWithSim = cloneWith(baseline(), (draft) => {
+      draft.manifest.simulatedUser = { model: 'anthropic/claude-haiku-5.5', paceMs: 200 }
+    })
+    const changedSim = cloneWith(baseline(), (draft) => {
+      draft.manifest.simulatedUser = { model: 'other/model', paceMs: 200 }
+    })
+
+    const comparison = compareRunResults(baselineWithSim, changedSim)
+    expect(comparison.compatible).toBe(false)
+    expect(comparison.ok).toBe(false)
+    expect(comparison.reasons.join('; ')).toContain('simulated user registration')
+  })
 })

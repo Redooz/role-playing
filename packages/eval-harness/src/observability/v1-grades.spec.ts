@@ -192,7 +192,7 @@ describe('buildV1CodeFactScores', () => {
       transcriptDecisionOnly,
     )
     const decisionMap = new Map(decisionFacts.map((f) => [f.metric, f.value]))
-    expect(decisionMap.get('greeting.bucket_a_isolation')).toBe(false)
+    expect(decisionMap.has('greeting.bucket_a_isolation')).toBe(false)
     expect(decisionMap.get('session.ended_by_wrap_up')).toBe(true)
     expect(decisionMap.get('director.decisions_count')).toBe(1)
   })

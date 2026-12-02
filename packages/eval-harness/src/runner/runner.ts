@@ -146,6 +146,17 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
     tasks,
     goldens: goldenEntries,
   })
+  const simTask = tasks.find(
+    ({ task }) => task.mode === 'session' && task.session?.simulatedUser !== undefined,
+  )?.task
+  if (simTask !== undefined && options.simulatedUserProviderFactory === undefined) {
+    throw new HarnessConfigError(
+      `simulated-user task ${simTask.id} requires simulatedUserProviderFactory`,
+    )
+  }
+  if (manifest.director !== undefined && options.directorFactory === undefined) {
+    throw new HarnessConfigError('manifest registers director, which requires directorFactory')
+  }
   const goldens = goldenIndexByTask(goldenEntries)
   const providerFactory = options.providerFactory ?? createProviderFactory(manifest, tasks)
 
@@ -182,14 +193,19 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
         const isSimulatedTask =
           trial.task.mode === 'session' && trial.task.session?.simulatedUser !== undefined
         if (isSimulatedTask) {
-          if (options.simulatedUserProviderFactory === undefined) {
-            throw new HarnessConfigError(
-              `simulated-user task ${trial.task.id} requires simulatedUserProviderFactory`,
-            )
-          }
-          simulatedUserProvider = options.simulatedUserProviderFactory()
+          simulatedUserProvider = options.simulatedUserProviderFactory!()
         }
         const director = options.directorFactory?.(trial.task)
+        if (
+          manifest.director !== undefined &&
+          trial.task.mode === 'session' &&
+          (trial.task.session?.personaIds?.length ?? 1) === 1 &&
+          director === undefined
+        ) {
+          throw new HarnessConfigError(
+            `manifest registers director, but directorFactory returned undefined for single-persona task ${trial.task.id}`,
+          )
+        }
 
         const replayed: {
           readonly records: readonly TranscriptRecord[]

@@ -68,19 +68,28 @@ describe('findCrossScenarioLeaks', () => {
     expect(
       findCrossScenarioLeaks(
         'request-deadline-extension',
-        'Hi! Before our Design Review on the Sprint Board, can we check the API contract?',
+        'Hi! How is PAY-214 and the Ticket going before stand-up?',
       ),
-    ).toStrictEqual(['api contract', 'design review', 'sprint board'])
+    ).toStrictEqual(['pay-214', 'stand-up', 'ticket'])
 
-    expect(findCrossScenarioLeaks('request-deadline-extension', 'Hi Alex, got a minute?')).toEqual(
-      [],
-    )
     expect(
-      findCrossScenarioLeaks('decline-meeting-invitation', 'Good morning! Need q3 updates?'),
-    ).toEqual(['q3'])
+      findCrossScenarioLeaks(
+        'request-deadline-extension',
+        'Hi Alex, thanks for meeting with me about the report.',
+      ),
+    ).toEqual([])
     expect(
-      findCrossScenarioLeaks('clarify-task-in-standup', 'Hey, ready for our Client Call?'),
-    ).toEqual(['client call'])
+      findCrossScenarioLeaks(
+        'decline-meeting-invitation',
+        'Good morning! Need quarterly report sales figures?',
+      ),
+    ).toEqual(['quarterly', 'quarterly report', 'report', 'sales figures'])
+    expect(
+      findCrossScenarioLeaks(
+        'clarify-task-in-standup',
+        'Hey, ready to confirm tomorrow at 9 on the Client Call?',
+      ),
+    ).toEqual(['client call', 'tomorrow at 9'])
   })
 
   it('respects word boundaries and handles unknown scenario ids or empty openings', () => {
@@ -211,18 +220,19 @@ describe('findHotPathDirectorBlocks', () => {
       }),
       rec(5, 120, 'persona.response.started', { grantId: 'g2' }, 'contentFree'),
       rec(6, 200, 'persona.response.committed', { grantId: 'g2', text: 'Sure' }),
-      // Timeout during an active reply after turn 1 committed IS a block; stale_dropped is NOT.
+      // Timeout during an active reply after turn 1 committed IS a block; stale_dropped during dispatch or active reply is NOT.
       rec(7, 250, 'user.utterance.committed', { text: 'Turn 2' }),
-      rec(8, 251, 'persona.response.started', { grantId: 'g3' }, 'contentFree'),
-      rec(9, 260, 'director.fallback', { reason: 'timeout', latencyMs: 2000 }, 'contentFree'),
-      rec(10, 270, 'director.decision', {
+      rec(8, 250, 'director.fallback', { reason: 'stale_dropped', latencyMs: 30 }, 'contentFree'),
+      rec(9, 251, 'persona.response.started', { grantId: 'g3' }, 'contentFree'),
+      rec(10, 260, 'director.fallback', { reason: 'timeout', latencyMs: 2000 }, 'contentFree'),
+      rec(11, 270, 'director.decision', {
         cue: 'concede',
         closure: 'none',
         latencyMs: 50,
         modelId: 'm',
       }),
       rec(
-        11,
+        12,
         300,
         'persona.response.cancelled',
         { grantId: 'g3', reason: 'barge_in' },
@@ -230,6 +240,23 @@ describe('findHotPathDirectorBlocks', () => {
       ),
     ]
     expect(findHotPathDirectorBlocks(duringDispatch)).toBe(3)
+
+    const staleBeforeLearner = [
+      rec(0, 0, 'session.started', {}),
+      rec(1, 5, 'director.fallback', { reason: 'stale_dropped', latencyMs: 10 }, 'contentFree'),
+    ]
+    expect(findHotPathDirectorBlocks(staleBeforeLearner)).toBe(1)
+
+    const timeoutDuringDispatch = [
+      rec(0, 0, 'session.started', {}),
+      rec(1, 5, 'persona.response.started', { grantId: 'g1' }, 'contentFree'),
+      rec(2, 50, 'persona.response.committed', { grantId: 'g1', text: 'Hi' }),
+      rec(3, 100, 'user.utterance.committed', { text: 'Turn 1' }),
+      rec(4, 110, 'director.fallback', { reason: 'timeout', latencyMs: 2000 }, 'contentFree'),
+      rec(5, 120, 'persona.response.started', { grantId: 'g2' }, 'contentFree'),
+      rec(6, 200, 'persona.response.committed', { grantId: 'g2', text: 'Sure' }),
+    ]
+    expect(findHotPathDirectorBlocks(timeoutDuringDispatch)).toBe(1)
   })
 })
 
@@ -276,7 +303,7 @@ describe('computeTrialV1Metrics and nearestRankPercentile / aggregateV1Metrics',
       directorFallbacks: 2,
       directorErrors: 1,
       directorStaleDropped: 1,
-      directorLatenciesMs: [150, 40, 2000],
+      directorLatenciesMs: [150],
     })
   })
 
