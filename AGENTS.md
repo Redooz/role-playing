@@ -134,7 +134,7 @@ npm run langfuse:verify   # check an exported run against the Langfuse API
 npm run langfuse:down
 ```
 
-CI runs `lint -> format:check -> typecheck -> test:unit`, plus separate task
+CI runs `lint -> update-comment-ratchet --check -> format:check -> typecheck -> test:unit`, plus separate task
 validator and Jev-canary jobs. The canary is skipped when
 `OPENROUTER_API_KEY` is absent.
 

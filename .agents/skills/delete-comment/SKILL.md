@@ -71,6 +71,7 @@ Run the full verification gate:
 ```sh
 npm run format
 npm run lint
+node scripts/update-comment-ratchet.mjs --check
 npm run typecheck
 npm run test:unit
 ```
