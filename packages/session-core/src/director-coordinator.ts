@@ -12,15 +12,6 @@ import { SessionDriverError } from './errors.js'
 import type { EventPayloadFor, SessionEventName } from './events.js'
 import type { TextModelMessage } from './model-port.js'
 
-/**
- * Background Fast Director coordinator (V1 D3).
- *
- * Owns the director's mutable phase/cue state and the single in-flight call.
- * The session driver calls it on the hot path only for cheap reads; the actual
- * `decide()` never blocks a reply. Losing a race with a new learner turn is a
- * `stale_dropped` fallback, not a late update.
- */
-
 export type DirectorEmit = <Name extends SessionEventName>(
   type: Name,
   payload: EventPayloadFor<Name>,
@@ -56,7 +47,6 @@ export class DirectorCoordinator<DirectorInput> {
     this.#options = options
   }
 
-  /** Plain-text stage directive for a post-greeting turn. */
   stageMessages(): TextModelMessage[] {
     const text = this.#options.renderCue({
       phase: this.#options.phases[this.#phaseIndex],
@@ -67,7 +57,6 @@ export class DirectorCoordinator<DirectorInput> {
     return text.trim() === '' ? [] : [{ role: 'system', content: text }]
   }
 
-  /** Abort the previous decision; its settle handler records stale_dropped. */
   dropStale(): void {
     const inFlight = this.#inFlight
     if (inFlight === undefined) return
@@ -75,7 +64,6 @@ export class DirectorCoordinator<DirectorInput> {
     inFlight.controller.abort()
   }
 
-  /** Stop without emitting; used when the session closes for any reason. */
   stop(): void {
     const inFlight = this.#inFlight
     if (inFlight === undefined) return
@@ -84,12 +72,10 @@ export class DirectorCoordinator<DirectorInput> {
     this.#inFlight = undefined
   }
 
-  /** True when the turn that just committed used the closing directive. */
   closingTurnDelivered(): boolean {
     return this.#closure === 'wrap_up_next'
   }
 
-  /** Run one decision in the background. Never returns a promise to the caller. */
   schedule(messages: readonly TextModelMessage[], turnNumber: number): void {
     this.dropStale()
     const controller = new AbortController()
@@ -185,7 +171,6 @@ export class DirectorCoordinator<DirectorInput> {
   }
 }
 
-/** Map a Director failure to its content-free transcript reason. */
 export function directorFailureReason(
   error: unknown,
 ): 'timeout' | 'provider_error' | 'invalid_output' {

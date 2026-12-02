@@ -7,15 +7,6 @@ import type {
 import { ArbiterBridge } from './arbiter-bridge.js'
 import type { SessionEvent } from './events.js'
 
-/**
- * Unit contract for the effect adapter.
- *
- * The driver integration tests prove the reducer seam end to end; this suite
- * pins the small decisions the bridge makes on its own: which events are
- * forwarded, when a grant deadline is captured or falls back, and when a cancel
- * also clears a not-yet-started generation.
- */
-
 type State = { readonly reductions: number }
 
 function arbiterReturning(

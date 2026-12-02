@@ -1,14 +1,3 @@
-/**
- * Bounded async event queue shared by both session drivers.
- *
- * `emit` never blocks, and a consumer sees each event as soon as it is
- * appended. Closing ends the iterator; a stored error rejects it.
- *
- * The queue is bounded so a consumer that stops draining (a slow log write) can
- * fail the session instead of growing memory for its whole length. The limit is
- * deliberately high: a normal session never reaches it.
- */
-
 import { SessionDriverError } from './errors.js'
 
 export const DEFAULT_MAX_QUEUED_EVENTS = 100_000

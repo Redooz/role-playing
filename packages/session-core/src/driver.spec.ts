@@ -13,25 +13,16 @@ import {
 } from './index.js'
 import { SessionDriverError } from './driver.js'
 
-/**
- * Scripted model used to drive the session in tests. It records every request
- * so the conversation it sees can be asserted, not just the output.
- */
 interface ScriptedModel extends TextModelPort {
   readonly requests: TextModelRequest[]
 }
 
 interface ScriptedOptions {
   readonly chunks: readonly string[]
-  /** Throw after yielding this many chunks. */
   readonly failAfter?: number
-  /** End the iterator after the last chunk without ever marking `done`. */
   readonly endWithoutDone?: boolean
-  /** Yield one extra chunk after the one marked `done`. */
   readonly chunkAfterDone?: boolean
-  /** Usage reported on the final chunk. */
   readonly usage?: TextModelUsage
-  /** Run before a chunk is yielded (the clock test uses it). */
   readonly beforeChunk?: (index: number) => Promise<void>
 }
 
@@ -132,13 +123,6 @@ async function runToEnd(harness: SessionHarness): Promise<SessionEvent[]> {
   return harness.events
 }
 
-/**
- * The D2 invariants, checked over a complete event stream:
- * - no chunk after the turn's terminal event;
- * - exactly one terminal event per turn;
- * - chunk sequence numbers start at 0 and increase by 1 per grant;
- * - the §3.2 guard stays clean.
- */
 function expectCancellationInvariants(events: readonly SessionEvent[]): void {
   const terminalByGrant = new Map<string, 'committed' | 'cancelled'>()
   const lastSequence = new Map<string, number>()

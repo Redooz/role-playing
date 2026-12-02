@@ -5,14 +5,6 @@ import type { EventPayloadFor, SessionEventName } from './events.js'
 import { streamGrant, type GrantStreamHost } from './grant-stream.js'
 import type { TextModelChunk, TextModelPort, TextModelRequest } from './model-port.js'
 
-/**
- * Direct contract for one grant's stream.
- *
- * The driver tests prove the seam; this suite pins every branch of the stream
- * itself: instruction selection, chunk and partial ordering, every failure
- * shape, the wall deadline and the simulated deadline, and the close bound.
- */
-
 interface Recorded {
   readonly type: SessionEventName
   readonly payload: unknown
@@ -154,7 +146,6 @@ function chunk(text: string, extra: Partial<TextModelChunk> = {}): TextModelChun
   return { text, done: false, ...extra }
 }
 
-/** A hand-written iterator so the close hook can throw or be absent. */
 function manualPersona(withReturn: boolean): PersonaSession {
   return {
     personaId: 'manager',
@@ -188,7 +179,6 @@ function manualPersona(withReturn: boolean): PersonaSession {
   }
 }
 
-/** A model driven by one hand-written `next` per call. */
 function manualModel(next: () => Promise<IteratorResult<TextModelChunk>>): TextModelPort {
   return {
     kind: 'canned',
