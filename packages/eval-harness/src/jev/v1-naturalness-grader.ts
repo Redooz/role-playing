@@ -158,7 +158,7 @@ const AXIS_SPECS: readonly AxisPromptSpec[] = [
         objectives: ctx.scenario.objectives,
       },
       endedBy: ctx.endedBy,
-      finalTurns: ctx.turns.slice(-4),
+      conversation: ctx.turns,
       totalLearnerTurns: ctx.totalLearnerTurns,
     }),
   },
@@ -286,6 +286,11 @@ function extractTrialContext(trial: TrialRecord): ExtractedTrialContext {
   }
 
   const locale = canonicalizeLocale(task.locale ?? task.lang)
+  if (task.lang !== 'en') {
+    throw new Error(
+      `V1 naturalness grader supports English tasks only; received lang "${task.lang}" on task ${task.id}`,
+    )
+  }
   const turns: ConversationTurn[] = []
   const replies: string[] = []
   let endedByFromRecord: 'wrap_up' | 'max_turns' = 'max_turns'

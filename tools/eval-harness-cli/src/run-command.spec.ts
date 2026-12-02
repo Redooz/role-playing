@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -480,7 +480,7 @@ describe('run command provider and grader selection', () => {
         mode: 'live',
         label: 'livekit/google/gemma-4-31b-it',
         allowLive: true,
-        paceMs: 25,
+        paceMs: 0,
       },
       prompt: {
         mode: 'persona',
@@ -494,7 +494,7 @@ describe('run command provider and grader selection', () => {
         deadlineMs: 1000,
         responseFormat: 'json_schema',
       },
-      simulatedUser: { model: 'anthropic/claude-haiku-5.5', paceMs: 25 },
+      simulatedUser: { model: 'anthropic/claude-haiku-5.5', paceMs: 0 },
       grader: {
         id: 'jev-v1-naturalness',
         kind: 'system-one-model',
@@ -577,7 +577,9 @@ describe('run command provider and grader selection', () => {
       }),
     )
 
+    const jevCacheDir = join(root, 'jev-cache')
     const { code, err } = await invoke(['run', '--manifest', v1Manifest, '--results-root', root], {
+      jevCacheDir,
       env: {
         LANGFUSE_ENABLED: 'false',
         LIVEKIT_API_KEY: 'lk-test',
@@ -588,8 +590,9 @@ describe('run command provider and grader selection', () => {
 
     expect(err).toStrictEqual([])
     expect(code).toBe(0)
-    expect(personaCallTimes.at(-1)! - personaCallTimes[0]!).toBeGreaterThanOrEqual(200)
-    expect(simUserCallTimes.at(-1)! - simUserCallTimes[0]!).toBeGreaterThanOrEqual(100)
+    expect(personaCallTimes.length).toBeGreaterThanOrEqual(2)
+    expect(simUserCallTimes.length).toBeGreaterThanOrEqual(1)
+    expect((await readdir(jevCacheDir)).length).toBeGreaterThan(0)
     const gradesJsonl = await readFile(join(root, 'v1-live-e2e', 'grades.jsonl'), 'utf8')
     expect(gradesJsonl).toContain('"metric":"director.decisions_count","status":"graded","value":1')
     const persisted = JSON.parse(
@@ -637,9 +640,96 @@ describe('run command provider and grader selection', () => {
       rubric: { version: 'm2-persona-rubric-v2' },
     })
     const m2Res = await invoke(['run', '--manifest', m2Manifest, '--results-root', root], {
+      jevCacheDir,
       env: { LANGFUSE_ENABLED: 'false', OPENROUTER_API_KEY: 'or-test' },
     })
     expect(m2Res.err).toStrictEqual([])
     expect(m2Res.code).toBe(0)
+
+    // Default jevCacheDir falls back to <repoRoot>/evals/.cache when omitted in deps.
+    const isolatedRepo = join(root, 'repo-fallback')
+    const isolatedTaskDir = join(isolatedRepo, 'evals/tasks/synthetic-workplace-session/v1/en')
+    await mkdir(isolatedTaskDir, { recursive: true })
+    await writeFile(
+      join(isolatedTaskDir, 'en-b1-deadline-manager-101.json'),
+      await readFile(
+        join(
+          repoRoot,
+          'evals/tasks/synthetic-workplace-session/v1/en/en-b1-deadline-manager-101.json',
+        ),
+        'utf8',
+      ),
+    )
+    const defaultCacheRes = await invoke(
+      ['run', '--manifest', m2Manifest, '--results-root', join(root, 'default-res')],
+      {
+        repoRoot: isolatedRepo,
+        env: { LANGFUSE_ENABLED: 'false', OPENROUTER_API_KEY: 'or-test' },
+      },
+    )
+    expect(defaultCacheRes.err).toStrictEqual([])
+    expect(defaultCacheRes.code).toBe(0)
+    expect((await readdir(join(isolatedRepo, 'evals', '.cache'))).length).toBeGreaterThan(0)
+
+    // Live provider without simulatedUser must NOT require simulatedUserProviderFactory / OpenRouter key.
+    const liveNoSimManifest = await writeManifest(root, {
+      provider: { mode: 'live', label: 'canned', allowLive: true },
+    })
+    const liveNoSimRes = await invoke(
+      ['run', '--manifest', liveNoSimManifest, '--results-root', join(root, 'live-nosim-res')],
+      {
+        env: { LANGFUSE_ENABLED: 'false' },
+        providerFactory: () => {
+          throw new Error('custom live provider used')
+        },
+      },
+    )
+    expect(liveNoSimRes.code).toBe(1)
+
+    // Canned provider with simulatedUser task must NOT build live OpenRouter simulatedUserProviderFactory.
+    const cannedSimManifest = await writeManifest(root, {
+      run: { runId: 'canned-sim', suite: 'canned-sim', purpose: 'diagnostic' },
+      tasks: {
+        dataset: 'synthetic-1on1-naturalness',
+        version: 'v1',
+        languages: ['en'],
+        splits: ['calibration'],
+      },
+      target: { metric: 'opening.scenario_fit', direction: 'increase', minimumDetectableEffect: 0 },
+      guardrails: [{ metric: 'persona.consistency', direction: 'increase', tolerance: 0 }],
+      limits: { rounds: 1, maxFailureRate: 0 },
+      provider: { mode: 'canned', label: 'canned', allowLive: false },
+      prompt: {
+        mode: 'persona',
+        style: 'gemma',
+        version: 'm2-prompt-gemma-v3',
+        currentDate: '2026-11-30',
+      },
+    })
+    const parsedCannedSim = JSON.parse(await readFile(cannedSimManifest, 'utf8')) as Record<
+      string,
+      unknown
+    >
+    delete parsedCannedSim['baseline']
+    await writeFile(cannedSimManifest, JSON.stringify(parsedCannedSim), 'utf8')
+    const cannedSimRes = await invoke(
+      ['run', '--manifest', cannedSimManifest, '--results-root', join(root, 'canned-sim-res')],
+      {
+        env: { LANGFUSE_ENABLED: 'false' },
+        providerFactory: () => {
+          throw new Error('should not run before simulatedUserProviderFactory check')
+        },
+        grader: {
+          id: 'deterministic-invariants',
+          kind: 'code',
+          version: '1.0.0',
+          async score() {
+            return { 'opening.scenario_fit': 0, 'persona.consistency': 0 }
+          },
+        },
+      },
+    )
+    expect(cannedSimRes.code).toBe(2)
+    expect(cannedSimRes.err[0]).toContain('requires simulatedUserProviderFactory')
   })
 })

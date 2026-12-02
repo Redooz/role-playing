@@ -69,6 +69,22 @@ describe('createSessionClock & createSessionWaitState', () => {
     const consumerWait = state2.waitForSettledTurns(3)
     state2.markConsumerDone()
     await expect(consumerWait).resolves.toBeUndefined()
+
+    const stateCancelled = createSessionWaitState()
+    expect(stateCancelled.hasCancelledResponse()).toBe(false)
+    const cancelTurnWait = stateCancelled.waitForSettledTurns(1)
+    const cancelDirWait = stateCancelled.waitForDirectorOutcomes(1)
+    stateCancelled.markResponseCancelled()
+    expect(stateCancelled.hasCancelledResponse()).toBe(true)
+    await expect(cancelTurnWait).resolves.toBeUndefined()
+    await expect(cancelDirWait).resolves.toBeUndefined()
+
+    const stateAborted = createSessionWaitState()
+    const abortTurnWait = stateAborted.waitForSettledTurns(2)
+    const abortDirWait = stateAborted.waitForDirectorOutcomes(2)
+    stateAborted.markAborted()
+    await expect(abortTurnWait).resolves.toBeUndefined()
+    await expect(abortDirWait).resolves.toBeUndefined()
   })
 })
 
@@ -195,6 +211,7 @@ describe('runSimulatedTurnLoop & computeSinglePersonaDiagnostics', () => {
     const history: SimulatedTurnMessage[] = []
     const recorded: SessionEvent[] = []
     const waitState = createSessionWaitState()
+    let cancelCallbackCount = 0
     async function* fakeEvents(): AsyncIterable<SessionEvent> {
       yield { type: 'user.utterance.committed', payload: { text: 'u1' } } as SessionEvent
       yield { type: 'persona.response.committed', payload: { text: 'a1' } } as SessionEvent
@@ -207,8 +224,18 @@ describe('runSimulatedTurnLoop & computeSinglePersonaDiagnostics', () => {
         payload: { phase: 'wrap_up', cue: 'wrap_up', closure: 'none', latencyMs: 1, modelId: 'm' },
       } as SessionEvent
     }
-    await consumeSessionEvents(fakeEvents(), (e) => recorded.push(e), history, waitState)
+    await consumeSessionEvents(
+      fakeEvents(),
+      (e) => recorded.push(e),
+      history,
+      waitState,
+      () => {
+        cancelCallbackCount += 1
+      },
+    )
     expect(recorded).toHaveLength(4)
+    expect(cancelCallbackCount).toBe(1)
+    expect(waitState.hasCancelledResponse()).toBe(true)
     expect(history).toStrictEqual([
       { role: 'user', content: 'u1' },
       { role: 'assistant', content: 'a1' },
@@ -225,6 +252,74 @@ describe('runSimulatedTurnLoop & computeSinglePersonaDiagnostics', () => {
         signal: undefined,
       }),
     ).resolves.toBeUndefined()
+
+    await expect(
+      drainPostLoopDirector({
+        closedNaturally: false,
+        hasCancelledResponse: true,
+        hasDirector: true,
+        committedLearnerTurns: 1,
+        completedPromise: new Promise<void>(() => {}),
+        deadlineMs: 5_000,
+        waitState,
+        signal: undefined,
+      }),
+    ).resolves.toBeUndefined()
+
+    // drainPostLoopDirector honors deadlineMs > 2500 (uses fake timers)
+    vi.useFakeTimers()
+    try {
+      const slowWaitState = createSessionWaitState()
+      let drainDone = false
+      const drainPromise = drainPostLoopDirector({
+        closedNaturally: false,
+        hasCancelledResponse: false,
+        hasDirector: true,
+        committedLearnerTurns: 1,
+        completedPromise: new Promise<void>(() => {}),
+        deadlineMs: 4_000,
+        waitState: slowWaitState,
+        signal: undefined,
+      }).then(() => {
+        drainDone = true
+      })
+      await vi.advanceTimersByTimeAsync(2_600)
+      expect(drainDone).toBe(false)
+      await vi.advanceTimersByTimeAsync(1_600)
+      await drainPromise
+      expect(drainDone).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    // runSimulatedTurnLoop combines trialSeed with simulated.seed via XOR and stops cleanly on cancelled response
+    const observedSeeds: string[] = []
+    let sendCalls = 0
+    const xorCommitted = await runSimulatedTurnLoop({
+      task: simTask,
+      promptMeta,
+      provider: {
+        kind: 'canned',
+        label: 'sim-seed-probe',
+        async *complete(req) {
+          observedSeeds.push(req.metadata?.['seed'] ?? '')
+          yield { text: 'Friday noon works.', done: true }
+        },
+      },
+      trialSeed: 42,
+      learnerAbortSignal: new AbortController().signal,
+      driver: {
+        async send() {
+          sendCalls += 1
+        },
+      },
+      learnerHistory: [],
+      isClosedNaturally: () => false,
+      hasCancelledResponse: () => sendCalls > 0,
+      waitForSettledTurns: async () => {},
+    })
+    expect(xorCommitted).toBe(1)
+    expect(observedSeeds).toStrictEqual([String((42 ^ 7) >>> 0)])
 
     const twoTurnTask = {
       ...baseTask,

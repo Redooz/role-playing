@@ -328,7 +328,7 @@ export const promptRegistrationSchema = z.strictObject({
       temperature: z.number().finite().min(0).max(2).optional(),
       topP: z.number().finite().min(0).max(1).optional(),
       maxCompletionTokens: z.int().positive().optional(),
-      reasoningEffort: z.enum(['low', 'medium', 'high']).optional(),
+      reasoningEffort: z.enum(['none', 'low', 'medium', 'high']).optional(),
       includeReasoning: z.boolean().optional(),
     })
     .optional(),
@@ -456,6 +456,14 @@ export const runManifestSchema = z
         code: 'custom',
         path: ['baseline'],
         message: 'a diagnostic eval measures an unbaselined first run; omit baseline',
+      })
+    }
+
+    if (manifest.director?.mode === 'livekit' && !manifest.provider.allowLive) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['director', 'mode'],
+        message: 'livekit director requires provider.allowLive: true (explicit manifest opt-in)',
       })
     }
   })

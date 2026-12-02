@@ -222,9 +222,12 @@ describe('createV1NaturalnessGrader', () => {
     expect(Object.keys(byAxis.get('closure.naturalness')!)).toStrictEqual([
       'scenario',
       'endedBy',
-      'finalTurns',
+      'conversation',
       'totalLearnerTurns',
     ])
+    expect(
+      (byAxis.get('closure.naturalness') as { readonly conversation?: unknown[] })?.conversation,
+    ).toHaveLength(3)
     expect(Object.keys(byAxis.get('response.clarity')!)).toStrictEqual([
       'persona',
       'personaReplies',
@@ -306,5 +309,14 @@ describe('createV1NaturalnessGrader', () => {
     await expect(
       nonNoulGrader.score({ manifest: {} as never, trials: [completedTrial()] }),
     ).rejects.toThrow('Jev returned a non-boolean answer for a noul question')
+
+    const frTrial: TrialRecord = {
+      ...completedTrial(),
+      lang: 'fr',
+      task: { ...simulatedTask(), lang: 'fr', locale: 'fr' } as TaskEntry,
+    }
+    await expect(nonNoulGrader.score({ manifest: {} as never, trials: [frTrial] })).rejects.toThrow(
+      'V1 naturalness grader supports English tasks only; received lang "fr"',
+    )
   })
 })

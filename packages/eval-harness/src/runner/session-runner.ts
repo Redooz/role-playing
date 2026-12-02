@@ -250,8 +250,12 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
 
   const completedPromise = 'completed' in driver ? driver.completed : undefined
   const learnerAbortController = new AbortController()
-  const abortLearnerFromOuter = (): void => learnerAbortController.abort()
-  signal?.addEventListener('abort', abortLearnerFromOuter, { once: true })
+  const abortFromOuter = (): void => {
+    learnerAbortController.abort()
+    waitState.markAborted()
+    void driver.interrupt().catch(() => {})
+  }
+  signal?.addEventListener('abort', abortFromOuter, { once: true })
 
   void completedPromise?.then(() => {
     waitState.markClosedNaturally()
@@ -263,6 +267,7 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     (event) => append(event.type, event.payload),
     learnerHistory,
     waitState,
+    () => learnerAbortController.abort(),
   )
 
   const shadowRecords: ShadowRecord[] = []
@@ -272,8 +277,9 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
     await driver.start()
     await waitState.waitForSettledTurns(1)
 
-    const committedLearnerTurns =
-      simulated !== undefined
+    const committedLearnerTurns = waitState.hasCancelledResponse()
+      ? 0
+      : simulated !== undefined
         ? await runSimulatedTurnLoop({
             task,
             promptMeta: prompts[0]!,
@@ -284,6 +290,7 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
             driver,
             learnerHistory,
             isClosedNaturally: waitState.isClosedNaturally,
+            hasCancelledResponse: waitState.hasCancelledResponse,
             waitForSettledTurns: waitState.waitForSettledTurns,
           })
         : await runScriptedTurnLoop({
@@ -294,10 +301,12 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
             shadowRecords,
             signal,
             isClosedNaturally: waitState.isClosedNaturally,
+            hasCancelledResponse: waitState.hasCancelledResponse,
           })
 
     await drainPostLoopDirector({
       closedNaturally: waitState.isClosedNaturally(),
+      hasCancelledResponse: waitState.hasCancelledResponse(),
       hasDirector: directorWiring !== undefined,
       committedLearnerTurns,
       completedPromise,
@@ -306,10 +315,12 @@ export async function runSessionTask(options: RunSessionTaskOptions): Promise<Se
       signal,
     })
   } finally {
-    signal?.removeEventListener('abort', abortLearnerFromOuter)
+    signal?.removeEventListener('abort', abortFromOuter)
     await driver.close()
     await consumer
   }
+
+  throwIfAborted(signal)
 
   const records = [...sink.records]
   for (const record of records) {
