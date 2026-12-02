@@ -60,21 +60,6 @@ export {
 export { SESSION_PERSONA_MODEL, SESSION_PERSONA_PROVIDER, buildSessionCannedEntries }
 export type { SessionPolicyId } from './session-driver.js'
 
-/**
- * Live session runner (M2 D7).
- *
- * Drives the real `SessionDriver` with the persona prompt and a deterministic
- * scripted learner, then captures the emitted events as a transcript. It does
- * not import a provider SDK: the provider arrives through the trial's
- * `CompletionProvider`, which the composition root (CLI) or the canned bundle
- * supplies.
- *
- * The plain-text policy is applied here as a `TextModelPort` decorator using
- * the pure filter from `@rp/shared`, so the harness does not depend on
- * `@rp/pipeline`.
- */
-
-/** A response was empty after filtering: a policy violation, not an outage. */
 export class PlainTextPolicyError extends Error {
   constructor(message: string) {
     super(message)
@@ -103,21 +88,13 @@ export interface RunSessionTaskOptions {
   readonly clock: Clock
   readonly provider: CompletionProvider
   readonly wallNow: () => number
-  /** Pinned `YYYY-MM-DD`; never read from the clock. */
   readonly currentDate: string
-  /** `persona` (candidate) or `generic` (M1-style baseline). */
   readonly promptMode?: SessionPromptMode
-  /** Prompt family; defaults to the pinned Groq Harmony style. */
   readonly promptStyle?: PromptStyle
-  /** Live control arm or the fixed-rotation baseline. Defaults to det-persona. */
   readonly policy?: SessionPolicyId
-  /** Optional V1 async phase Director wiring for single-persona sessions. */
   readonly director?: SessionDirectorWiring
-  /** Separate per-trial learner provider for `task.session.simulatedUser`. */
   readonly simulatedUserProvider?: CompletionProvider
-  /** Trial-derived seed forwarded to simulated learner metadata. */
   readonly trialSeed?: number
-  /** Eval-only shadow arms; never changes a session event. */
   readonly shadow?: SessionShadowOptions
   readonly signal?: AbortSignal
 }
@@ -133,18 +110,14 @@ export interface SessionRunResult {
   readonly jsonl: string
   readonly promptVersion: string
   readonly promptHash: string
-  /** One entry per persona; a single-persona task has exactly one. */
   readonly personaPrompts: readonly SessionPersonaPromptHash[]
-  /** V1 code diagnostics recorded on single-persona sessions. */
   readonly v1Diagnostics?: TrialV1Diagnostics
-  /** Eval-only shadow records; absent when shadow is disabled. */
   readonly shadow?: {
     readonly records: readonly ShadowRecord[]
     readonly summary: ShadowSummary
   }
 }
 
-/** Execute one session task end to end and return its transcript. */
 export async function runSessionTask(options: RunSessionTaskOptions): Promise<SessionRunResult> {
   const { runId, executionId, task, clock, provider, wallNow, currentDate, signal } = options
   const prompts = resolveSessionPrompts(

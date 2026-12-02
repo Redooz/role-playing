@@ -7,14 +7,6 @@ import type {
 import type { FamilyReading } from '@rp/eval-harness'
 import type { HoldoutSelection } from './m3d-holdout-verdict.js'
 
-/**
- * Summary assembly for the M3d routing comparison (D3 calibration, D4 holdout).
- *
- * Kept pure and outside the script: the numbers a reader sees are built from
- * the same records the artifacts hold, and a missing reference reading is an
- * error rather than a zero.
- */
-
 export interface ReferenceReadings {
   readonly runId: string
   readonly requiredSpeakerRate: number
@@ -35,10 +27,6 @@ export interface CalibrationInvariant {
   readonly detail?: string
 }
 
-/**
- * A summary is a finished run only when every context and every decision is
- * complete. An incomplete run must not exit as a success.
- */
 export function calibrationExitCode(summary: CalibrationSummary): 0 | 1 {
   return summary.invariants.every((invariant) => invariant.ok) ? 0 : 1
 }
@@ -46,10 +34,6 @@ export function calibrationExitCode(summary: CalibrationSummary): 0 | 1 {
 export type SummarySplit = 'calibration' | 'holdout'
 
 export interface CalibrationSummary {
-  /**
-   * Version 1.1.0 adds `split`, `rounds` and `selection`: a holdout summary over
-   * three rounds must say so, and a version 1.0.0 summary cannot be read as one.
-   */
   readonly schemaVersion: '1.1.0'
   readonly suite: 'm3d-routing-calibration' | 'm3d-routing-holdout'
   readonly split: SummarySplit
@@ -63,7 +47,6 @@ export interface CalibrationSummary {
   readonly families: readonly FamilyReading[]
   readonly declineReasons: readonly DeclineTally[]
   readonly invariants: readonly CalibrationInvariant[]
-  /** Present only on a holdout summary; calibration adopts nothing. */
   readonly selection: HoldoutSelection | null
   readonly note: string
 }
@@ -81,11 +64,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function metricOf(metrics: unknown, key: string): number {
   if (!isRecord(metrics)) throw new Error('the reference run has no metrics record')
   const value = metrics[key]
-  if (!Number.isFinite(value)) throw new Error(`the reference run has no finite "${key}" reading`)
-  return value as number
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`the reference run has no finite "${key}" reading`)
+  }
+  return value
 }
 
-/** Read the fixed-rotation reference readings from a finished run's metrics. */
 export function referenceReadings(runId: string, metrics: unknown): ReferenceReadings {
   return {
     runId,
@@ -95,7 +79,6 @@ export function referenceReadings(runId: string, metrics: unknown): ReferenceRea
   }
 }
 
-/** Count every decline reason per arm and language, in a stable order. */
 export function declineTallies(entries: readonly RoutingMatrixEntry[]): readonly DeclineTally[] {
   const counts = new Map<string, DeclineTally>()
   for (const entry of entries) {
@@ -141,7 +124,6 @@ const NOTES: Readonly<Record<SummarySplit, string>> = {
     'Pre-registered holdout comparison of the Jev topology arms against the fixed-rotation reference. The class rates decide; the selection rule is frozen in the plan and the D4 decision row.',
 }
 
-/** Assemble the summary and its invariants. Never folds axes into one score. */
 export function calibrationSummary(input: CalibrationSummaryInput): CalibrationSummary {
   const incomplete = input.matrix.arms.reduce((total, arm) => total + arm.incomplete, 0)
   const invariants: CalibrationInvariant[] = [

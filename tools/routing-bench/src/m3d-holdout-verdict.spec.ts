@@ -9,7 +9,6 @@ import {
 
 const targets: HoldoutTargets = HOLDOUT_TARGETS.en
 
-/** A complete arm that clears every EN floor unless a field says otherwise. */
 function arm(overrides: Partial<RoutingArmLanguageReport> = {}): RoutingArmLanguageReport {
   return {
     armId: 'jev-central',
@@ -183,7 +182,6 @@ describe('armVerdict', () => {
 })
 
 describe('selectHoldoutArm', () => {
-  /** Two identical, adoptable arms for one language. */
   const pair = (
     armId: string,
     lang: 'en' | 'fr',
@@ -377,6 +375,28 @@ describe('selectHoldoutArm', () => {
   it('refuses to rank two adoptable arms when a fallback reading is missing', () => {
     const selection = selectHoldoutArm([
       pair('jev-central', 'en', { fallbackRate: null }),
+      pair('jev-central', 'fr'),
+      pair('jev-persona', 'en'),
+      pair('jev-persona', 'fr'),
+    ])
+    expect(selection.adoptedArmId).toBeNull()
+    expect(selection.reason).toMatch(/no readable ranking key/u)
+  })
+
+  it('refuses to rank two adoptable arms when a speak rate is unreadable on an adoptable verdict', () => {
+    const selection = selectHoldoutArm([
+      { ...pair('jev-central', 'en'), speakRate: null },
+      pair('jev-central', 'fr'),
+      pair('jev-persona', 'en'),
+      pair('jev-persona', 'fr'),
+    ])
+    expect(selection.adoptedArmId).toBeNull()
+    expect(selection.reason).toMatch(/no readable ranking key/u)
+  })
+
+  it('refuses to rank two adoptable arms when a silence rate is unreadable on an adoptable verdict', () => {
+    const selection = selectHoldoutArm([
+      { ...pair('jev-central', 'en'), silenceRate: null },
       pair('jev-central', 'fr'),
       pair('jev-persona', 'en'),
       pair('jev-persona', 'fr'),

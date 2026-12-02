@@ -3,15 +3,6 @@ import { REPLAY_PERSONA_MODEL, REPLAY_PERSONA_PROVIDER } from '../runner/replay.
 import type { TaskEntry } from '../tasks/schema.js'
 import type { ObservationEvent, ObservationSpan, ObservationTurn } from './plan.js'
 
-/**
- * Transcript→trace folding for the observation plan (M0.1 D2).
- *
- * Folds one trial's transcript records into a span per turn, a generation per
- * persona response, and the readable dialogue a reviewer labels. Simulated
- * timestamps are kept as offsets; the adapter maps them to wall-clock dates at
- * export time. It makes no network calls and reads no clock.
- */
-
 export class ObservationPlanError extends Error {
   constructor(message: string) {
     super(message)
@@ -34,10 +25,6 @@ interface PersonaState {
   partialText: string
 }
 
-/**
- * Fold the transcript into spans. Simulated timestamps are kept as offsets;
- * the adapter maps them to wall-clock dates at export time.
- */
 export function buildTrace(
   task: TaskEntry,
   records: readonly TranscriptRecord[],

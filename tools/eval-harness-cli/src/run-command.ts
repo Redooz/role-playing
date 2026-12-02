@@ -24,14 +24,6 @@ import { createLiveProviderFactory } from './live-provider.js'
 import { formatRunResult } from './output.js'
 import { createSimulatedUserProviderFactory } from './simulated-user-provider.js'
 
-/**
- * The `run` command.
- *
- * Validates the pre-registered manifest, executes its rounds, writes the run
- * directory, prints every axis separately and then exports to the review layer
- * when enabled. The exit code is the eval verdict's, never the export's.
- */
-
 export async function runCommand(
   flags: Map<string, string>,
   repoRoot: string,
@@ -146,11 +138,6 @@ export async function runCommand(
   return runExitCode(execution.result.verdict.status, artifact.status, requireExport)
 }
 
-/**
- * Exit-code precedence: the eval verdict always wins. A rejected or
- * inconclusive run reports that decision even when the export also failed;
- * only an accepted run can turn an export failure into exit 3.
- */
 export function runExitCode(
   verdict: RunResult['verdict']['status'],
   exportStatus: 'disabled' | 'exported' | 'failed',
@@ -161,7 +148,6 @@ export function runExitCode(
   return requireExport && exportStatus !== 'exported' ? 3 : 0
 }
 
-/** OpenRouter-backed Jev client pinned to `typesafe/jev-1.14`. */
 function createOpenRouterJevClient(env: NodeJS.ProcessEnv, cacheDir: string) {
   const apiKey = env['OPENROUTER_API_KEY']
   if (apiKey === undefined || apiKey.trim() === '') {

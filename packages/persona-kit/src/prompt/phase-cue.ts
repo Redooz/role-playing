@@ -1,30 +1,16 @@
 import type { ScenarioPhase } from '@rp/scenario-kit'
 
-/**
- * Runtime turn-stage directives (V1 D2).
- *
- * A pure renderer for the short, plain-text directive a Director decision adds
- * to the **session pack** on post-greeting turns. Phases and cues never touch
- * the greeting pack, so adding them cannot slow down or change the first word.
- *
- * This module reads no clock, environment, file or provider.
- */
-
-/** Tactical cue the Director can attach to the next persona turn. */
 export const TURN_CUES = ['push_back', 'probe', 'clarify', 'concede', 'wrap_up', 'neutral'] as const
 
 export type TurnCue = (typeof TURN_CUES)[number]
 
-/** How the Director wants the conversation to end. */
 export const DIRECTOR_CLOSURES = ['none', 'wrap_up_next', 'already_closed'] as const
 
 export type DirectorClosure = (typeof DIRECTOR_CLOSURES)[number]
 
 export interface TurnStageDirectionInput {
-  /** Current resistance phase, when the scenario declares a phase arc. */
   readonly phase?: ScenarioPhase
   readonly cue: TurnCue
-  /** Optional single-line pushback hint from the Director, already sanitised. */
   readonly cueNote?: string
   readonly closure: DirectorClosure
 }
@@ -38,11 +24,6 @@ const CUE_INSTRUCTIONS: Readonly<Record<TurnCue, string>> = {
   neutral: 'Continue the conversation naturally.',
 }
 
-/**
- * Render the stage directive. Deterministic, plain text, and empty-safe: a
- * caller injects the result only in the session pack, never in the greeting
- * pack.
- */
 export function renderTurnStageDirection(input: TurnStageDirectionInput): string {
   const lines = ['TURN STAGE']
 

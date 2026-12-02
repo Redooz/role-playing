@@ -6,22 +6,8 @@ import {
   type SessionEventOf,
 } from '@rp/session-core'
 
-/**
- * Line REPL over the session driver (M1 D4).
- *
- * The CLI holds no session state. It maps lines to driver commands, prints
- * streamed text, and appends every event to the log. Input and output are
- * injected so tests never need a TTY.
- *
- * Only four lines are commands; every other line is a user utterance. That is
- * the declared contract, so a mistyped `/comand` reaches the persona rather
- * than being silently swallowed.
- */
-
 export interface CliIo {
-  /** Raw write, used for streamed text. */
   write(text: string): void
-  /** Write one line. */
   out(line: string): void
   err(line: string): void
 }
@@ -32,7 +18,6 @@ export interface CliLog {
 
 export interface CliProvider {
   readonly kind: 'canned' | 'live'
-  /** Adapter label. Must never contain a secret. */
   readonly label: string
 }
 
@@ -46,12 +31,10 @@ export interface CliSelection {
   readonly personaName: string
   readonly scenarioId: string
   readonly locale: string
-  /** Two-line scenario brief printed once at startup. */
   readonly scenarioBrief?: {
     readonly setting: string
     readonly learnerRole: string
   }
-  /** Present only in multi-persona mode; the first entry is the opening persona. */
   readonly personas?: readonly CliPersona[]
 }
 
@@ -63,9 +46,7 @@ export interface RunCliOptions {
   readonly log?: CliLog
   readonly logPath?: string
   readonly selection?: CliSelection
-  /** Routing policy label for the header; absent in single-persona mode. */
   readonly routingLabel?: string
-  /** Injected for tests; defaults to `node:fs/promises` readFile. */
   readonly readFile?: (path: string) => Promise<string>
 }
 
@@ -272,7 +253,6 @@ function cancelledLabel(event: SessionEventOf<'persona.response.cancelled'>): st
   }
 }
 
-/** Quiet status line for a turn handed back to the learner. */
 function yieldLabel(event: SessionEventOf<'turn.user_yielded'>): string {
   switch (event.payload.reason) {
     case 'all_declined':

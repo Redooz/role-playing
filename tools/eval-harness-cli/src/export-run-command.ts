@@ -16,14 +16,6 @@ import type { CliDeps, CliIo } from './cli-contract.js'
 import { pathExists, readJsonFile } from './cli-workspace.js'
 import { exportRun } from './export-run.js'
 
-/**
- * The `export-run` command.
- *
- * Re-exports an existing run directory without re-running the model. The run
- * artifacts already contain the result, normalized transcripts, grades and task
- * selection; this command rebuilds the in-memory `EvaluationRun` shape the
- * observer needs and calls the same export path as `run`.
- */
 export async function exportRunCommand(
   flags: Map<string, string>,
   repoRoot: string,

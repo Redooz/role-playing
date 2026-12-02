@@ -12,18 +12,6 @@ import { validateTasksCommand } from './validate-tasks-command.js'
 export type { CliDeps, CliIo } from './cli-contract.js'
 export { runExitCode } from './run-command.js'
 
-/**
- * `eval-harness` CLI (M0 D3/D6).
- *
- * Exit codes are part of the contract:
- * - `run`:       0 accepted, 1 rejected/inconclusive, 2 invalid manifest/config
- * - `compare`:   0 every axis passes, 1 regression/inconclusive, 2 usage error
- * - `validate-tasks`: 0 zero violations, 1 any violation, 2 usage error
- *
- * Secrets are never read here. npm loads `.env` with `--env-file-if-exists`
- * before this process starts; the CLI does not hard-code or print credentials.
- */
-
 const SYSTEM_IO: CliIo = {
   out(line) {
     process.stdout.write(`${line}\n`)

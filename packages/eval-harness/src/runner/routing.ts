@@ -17,7 +17,6 @@ import {
 } from '@rp/routing-policy'
 import { z } from 'zod'
 
-/** Policy identifiers written into every routing artifact. */
 export const DETERMINISTIC_POLICY_VERSION = 'm3a-routing-policy-v1'
 export const JEV_CENTRAL_POLICY_VERSION = 'm3d-jev-central-v2'
 export const JEV_PERSONA_POLICY_VERSION = 'm3d-jev-persona-v2'
@@ -44,11 +43,6 @@ export interface RoutingReplaySuccess {
 export interface RoutingReplayFailure {
   readonly ok: false
   readonly kind: 'infrastructure_incomplete'
-  /**
-   * Why the call failed. A timeout still counts as incomplete and never as a
-   * decision; the cause only lets reports separate a deadline from a bad
-   * response without turning either into a pass.
-   */
   readonly cause: 'timeout' | 'error'
   readonly error: string
   readonly questionIds: readonly string[]
@@ -77,7 +71,6 @@ function failureMessage(error: unknown): RoutingReplayFailure['error'] {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** Deterministic arm; no provider and no fallback. */
 export function runDeterministicRoutingReplay(
   context: RoutingContext,
   topology: RoutingTopology,
@@ -163,13 +156,6 @@ function fallbackOf(derived: ReturnType<typeof deriveMoveDecision>) {
     : ({ kind: 'deterministic', cause: derived.fallbackCause } as const)
 }
 
-/**
- * Jev arm under the ownership-first move contract (M3d D2).
- *
- * A timeout, transport error or invalid/missing answer is
- * infrastructure-incomplete, never a yield. An answered but unsettled move uses
- * the owner rule; code selects the speaker, never the model.
- */
 export async function runJevRoutingReplay(
   context: RoutingContext,
   topology: RoutingTopology,
@@ -354,7 +340,6 @@ export interface RoutingArtifactOptions {
   readonly arm: RoutingArm
 }
 
-/** Convert one replay result to a restricted exact-payload artifact record. */
 export function routingArtifact(
   context: RoutingContext,
   result: RoutingReplayResult,
@@ -388,12 +373,6 @@ export function routingArtifact(
   })
 }
 
-/**
- * Append exact records as restricted JSONL.
- *
- * Append rather than overwrite: a runner may write one decision at a time. Run
- * directories are per-run, so append never merges unrelated executions.
- */
 export async function writeRoutingArtifacts(
   path: string,
   records: readonly RoutingDecisionArtifact[],

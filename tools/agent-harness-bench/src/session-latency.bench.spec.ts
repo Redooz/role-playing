@@ -23,21 +23,6 @@ import {
   writeTextLatencyReport,
 } from './session-latency-report.js'
 
-/**
- * M1 text latency bench (D5 / gate M1-G4).
- *
- * Runs only under the `bench` Vitest project. The default is the M1 baseline:
- * live Groq `openai/gpt-oss-20b`. Set `LATENCY_PROVIDER=openrouter` or
- * `LATENCY_PROVIDER=livekit` and `LATENCY_MODEL=<id>` to measure a comparison
- * model; that run is written to the probe path and never overwrites the
- * baseline.
- *
- * Defaults: 20 sessions × 5 turns = 100 measured turns, plus one warmup turn.
- * `LATENCY_SESSIONS` / `LATENCY_TURNS_PER_SESSION` override the size;
- * `LATENCY_SKIP_WARMUP=1` skips the warmup; `LATENCY_THROTTLE_MS` controls the
- * gap between requests (the Groq free tier allows 8,000 tokens/minute).
- */
-
 type Provider = 'groq' | 'openrouter' | 'livekit'
 
 function resolveProvider(): Provider {

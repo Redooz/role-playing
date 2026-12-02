@@ -3,31 +3,16 @@ import { routingOutcomeLabelSchema } from '../tasks/schema.js'
 import { labelClass } from '../tasks/label-class.js'
 import { classAppropriate, type RoutingMatrixEntry } from './routing-matrix.js'
 
-/**
- * Per-family routing readings (M3d D3).
- *
- * A family is the frozen label taxonomy entry (`TT-S5`, `TT-S6`, ...). It
- * explains *why* an arm missed: a miss in one family is a different contract
- * question from a miss in another. Ratings follow the class rule exactly: only
- * a speak or silence decision is rated, `mixed` is counted and excluded, and an
- * incomplete decision never enters a denominator.
- */
-
 export interface FamilyReading {
   readonly armId: string
   readonly lang: 'en' | 'fr'
   readonly family: string
-  /** Completed or incomplete decisions in this family. */
   readonly total: number
   readonly completed: number
   readonly incomplete: number
-  /** Completed decisions in the family that answered their class correctly. */
   readonly appropriate: number
-  /** Completed speak or silence decisions; the only rating denominator. */
   readonly rated: number
-  /** Completed `mixed` decisions, counted and excluded. */
   readonly mixed: number
-  /** `appropriate / rated`; `null` on a zero denominator. */
   readonly rate: number | null
 }
 
@@ -56,7 +41,6 @@ function reading(tally: Tally): Omit<FamilyReading, 'armId' | 'lang' | 'family'>
   }
 }
 
-/** Group entries by arm, language and label family, in a stable order. */
 export function familyBreakdown(entries: readonly RoutingMatrixEntry[]): readonly FamilyReading[] {
   const tallies = new Map<
     string,

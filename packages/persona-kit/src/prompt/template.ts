@@ -8,20 +8,11 @@ import {
 import type { PersonaVariant } from '../persona.js'
 import { objectivesForPersona, type ScenarioVariant } from '@rp/scenario-kit'
 
-/**
- * Static prompt sections (M2 D3).
- *
- * These functions only render data they are given. They read no clock, file,
- * environment or provider, which is what makes the rendered prompt stable and
- * hashable.
- */
-
 export interface PromptHeaderInput {
   readonly currentDate: string
   readonly reasoningEffort: ReasoningEffort
 }
 
-/** Harmony-style header. `currentDate` is pinned by the run manifest. */
 export function renderHeader(input: PromptHeaderInput): string {
   return [
     'You are ChatGPT, a large language model trained by OpenAI.',
@@ -109,7 +100,6 @@ export function renderExamples(variant: PersonaVariant): string {
   return lines.join('\n')
 }
 
-/** Render the scenario facts and only the objectives that apply to this persona. */
 export function renderScenarioDetails(variant: ScenarioVariant, personaId: string): string {
   const objectives = objectivesForPersona(variant, personaId).flatMap((objective) => [
     `- ${objective.id}: ${objective.description}`,

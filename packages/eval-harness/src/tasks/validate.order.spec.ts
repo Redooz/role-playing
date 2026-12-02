@@ -6,16 +6,6 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { validateTaskTree } from './validate.js'
 
-/**
- * Ordering contract for the task walker.
- *
- * `validateTaskTree` promises violations in a deterministic order, and the
- * duplicate rule names the lexicographically first path as the owner. That
- * attribution depends on the walker sorting the collected files, not on
- * `readdir`. This file mocks `readdir` to return every directory in reverse
- * lexical order, so dropping the sort changes the reported owner. `readFile`
- * and `stat` stay real, and the mock lives in its own spec file.
- */
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>()
 

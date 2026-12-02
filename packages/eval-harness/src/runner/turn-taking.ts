@@ -2,22 +2,10 @@ import type { TranscriptRecord } from '@rp/session-core'
 import { createDeterministicInvariantGrader, type Grader, type TrialRecord } from './grader.js'
 import { labelClass, type LabelClass } from '../tasks/label-class.js'
 
-/**
- * Code grader for M3b turn-taking.
- *
- * It compares the granted speakers of each scripted user turn with the golden
- * acceptable-speaker set. A turn is acceptable when at least one person who
- * actually spoke is acceptable, so a replacement grant can still satisfy the
- * label; a turn with no grant is judged against `allowUserYield`. Every count
- * and ratio stays in ordinary code; no model is called. A missing label set is
- * a configuration gap, not a zero.
- */
 export const TURN_TAKING_GRADER_ID = 'turn-taking-speakers'
 export const TURN_TAKING_GRADER_VERSION = '1.1.0'
 export const METRIC_ACCEPTABLE_SPEAKER_RATE = 'turn_taking.acceptable_speaker_rate'
-/** Higher is better: speak-required turns with a grant to an acceptable persona. */
 export const METRIC_REQUIRED_SPEAKER_RATE = 'turn_taking.required_speaker_rate'
-/** Higher is better: silence-required turns that granted nobody. */
 export const METRIC_SILENCE_APPROPRIATE_RATE = 'turn_taking.silence_appropriate_rate'
 
 interface TurnGrants {
@@ -25,11 +13,9 @@ interface TurnGrants {
   readonly personaIds: readonly string[]
 }
 
-/** One label class's readings; `total` is the denominator. */
 export interface TurnClassReading {
   readonly total: number
   readonly appropriate: number
-  /** `appropriate / total`; `null` on a zero denominator. */
   readonly rate: number | null
 }
 
@@ -77,7 +63,6 @@ function isMultiPersona(trial: TrialRecord): boolean {
   return (trial.task?.session?.personaIds?.length ?? 1) > 1
 }
 
-/** Score one completed trial's labelled user turns. */
 export function scoreTrialTurnTaking(trial: TrialRecord): {
   readonly turns: number
   readonly acceptable: number
@@ -104,15 +89,6 @@ export function scoreTrialTurnTaking(trial: TrialRecord): {
   return { turns, acceptable }
 }
 
-/**
- * Score one completed trial per label class.
- *
- * `speak` counts a turn as appropriate only when a persona in the label set was
- * granted; a turn with no grant is not appropriate there. `silence` counts a
- * turn as appropriate only when nobody was granted. `mixed` is counted and
- * never rated. A label whose `turnIndex` has no transcript record keeps the
- * existing reading: no grants, so it can only satisfy a silence class.
- */
 export function scoreTrialTurnClasses(trial: TrialRecord): {
   readonly speak: TurnClassReading
   readonly silence: TurnClassReading
@@ -155,7 +131,6 @@ export function scoreTrialTurnClasses(trial: TrialRecord): {
   }
 }
 
-/** Create the M3b turn-taking code grader. */
 export function createTurnTakingGrader(): Grader {
   return {
     id: TURN_TAKING_GRADER_ID,

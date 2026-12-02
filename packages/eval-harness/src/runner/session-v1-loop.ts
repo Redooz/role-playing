@@ -25,12 +25,6 @@ import {
   type TrialV1Diagnostics,
 } from './v1-invariants.js'
 
-/**
- * V1 simulated-learner turn loop and greeting/Director telemetry helpers for
- * `runSessionTask`. Kept as a focused sibling module to hold `session-runner.ts`
- * concise and modular.
- */
-
 export interface SessionWaitState {
   isClosedNaturally(): boolean
   hasCancelledResponse(): boolean
@@ -44,7 +38,6 @@ export interface SessionWaitState {
   waitForDirectorOutcomes(target: number): Promise<void>
 }
 
-/** Track turn settlement, async Director outcomes, and natural/consumer shutdown signals. */
 export function createSessionWaitState(): SessionWaitState {
   let closedNaturally = false
   let responseCancelled = false
@@ -120,7 +113,6 @@ export function createSessionWaitState(): SessionWaitState {
   }
 }
 
-/** Wall-anchored session clock for simulated trials or deterministic clock for scripted ones. */
 export function createSessionClock(
   useWallClock: boolean,
   baseClock: Clock,
@@ -135,7 +127,6 @@ export function createSessionClock(
   }
 }
 
-/** Resolve the Director turn cap from a simulated task or scripted fallback. */
 export function resolveMaxDirectorTurns(task: TaskEntry): number {
   return (
     task.session?.simulatedUser?.maxTurns ??
@@ -143,7 +134,6 @@ export function resolveMaxDirectorTurns(task: TaskEntry): number {
   )
 }
 
-/** Forward driver events to the recorder, learner history, and wait-state signals. */
 export async function consumeSessionEvents(
   events: AsyncIterable<SessionEvent>,
   onRecord: (event: SessionEvent) => void,
@@ -171,7 +161,6 @@ export async function consumeSessionEvents(
   }
 }
 
-/** Send one scripted user turn unless natural closure has already completed the session. */
 export async function sendScriptedTurnSafely(
   driver: { send(text: string): Promise<void> },
   turn: string,
@@ -202,7 +191,6 @@ export interface RunScriptedTurnLoopOptions {
   readonly hasCancelledResponse?: () => boolean
 }
 
-/** Run scripted learner turns until exhausted, closed, or cancelled, collecting optional shadow arms. */
 export async function runScriptedTurnLoop(options: RunScriptedTurnLoopOptions): Promise<number> {
   const hasCancelledResponse = options.hasCancelledResponse ?? (() => false)
   let committedLearnerTurns = 0
@@ -239,7 +227,6 @@ export async function runScriptedTurnLoop(options: RunScriptedTurnLoopOptions): 
   return committedLearnerTurns
 }
 
-/** Settle any in-flight post-loop async Director outcome within its bounded grace window. */
 export async function drainPostLoopDirector(options: {
   readonly closedNaturally: boolean
   readonly hasCancelledResponse?: boolean
@@ -276,7 +263,6 @@ export interface GreetingSpyPort {
   captured(): readonly TextModelMessage[] | undefined
 }
 
-/** Wrap a persona model to capture request #0 wire messages without mutating them. */
 export function spyGreetingMessagesModel(inner: TextModelPort): GreetingSpyPort {
   let capturedGreetingMessages: readonly TextModelMessage[] | undefined
   return {
@@ -320,7 +306,6 @@ export interface RunSimulatedTurnLoopOptions {
   readonly waitForSettledTurns: (target: number) => Promise<void>
 }
 
-/** Run simulated learner turns until natural closure, cancellation, or `maxTurns`, returning committed turns. */
 export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions): Promise<number> {
   const { task, promptMeta, outerSignal, driver, isClosedNaturally, waitForSettledTurns } = options
   const hasCancelledResponse = options.hasCancelledResponse ?? (() => false)
@@ -381,7 +366,6 @@ export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions)
   return committedLearnerTurns
 }
 
-/** Wait up to `settleMs` for the final async Director outcome or natural closure. */
 export async function waitForPostLoopDirector(
   settleMs: number,
   completed: Promise<void>,
@@ -415,7 +399,6 @@ export async function waitForPostLoopDirector(
   }
 }
 
-/** Compute V1 opening/Bucket-A/Director code diagnostics for a single-persona session. */
 export function computeSinglePersonaDiagnostics(input: {
   readonly task: TaskEntry
   readonly promptMeta: SessionPersonaPrompt

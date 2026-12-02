@@ -11,15 +11,6 @@ import type {
   UserCommittedInput,
 } from './types.js'
 
-/**
- * Test fixtures and helpers for the arbiter.
- *
- * Excluded from the mutation scope like every `*fixtures.ts`: it wires a real
- * reducer, so a bug here would be a test failure, not a silently survivable
- * mutant. The production config defaults stay the source of truth; the test
- * config only shrinks the window so the cases read clearly.
- */
-
 export const TEST_CONFIG: TurnArbiterConfig = parseTurnArbiterConfig({
   requestWindowMs: 1_000,
   grantTtlMs: 5_000,
@@ -115,7 +106,6 @@ export function runArbiter(
   return reduce(state, input, config)
 }
 
-/** Bypasses the compile-time input type, as a transport or fuzz run would. */
 export function runRawArbiter(
   state: ArbiterState,
   input: unknown,
@@ -131,7 +121,6 @@ export function openWindow(
   return runArbiter(INITIAL_ARBITER_STATE, makeCommitted(overrides), config).state
 }
 
-/** A turn where both personas requested and one holds the grant. */
 export function grantedTurn(
   config: TurnArbiterConfig = TEST_CONFIG,
   winner: PersonaId = 'peer',

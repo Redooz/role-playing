@@ -11,12 +11,6 @@ import { describe, expect, it } from 'vitest'
 import { createCannedProvider, type CompletionRequest } from './canned-provider.js'
 import { createCompletionProviderTextModel } from './text-model.adapter.js'
 
-/**
- * M1-G1 evidence: a full text session, driven through the session driver and a
- * canned model, produces byte-identical normalized transcripts across runs even
- * when the wall clock and execution identity differ.
- */
-
 const RUN_ID = 'm1-text-session'
 const WALL_CLOCK = 1_700_000_000_000
 

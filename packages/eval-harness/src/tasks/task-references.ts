@@ -1,16 +1,8 @@
-/**
- * Per-task reference rules (M0 D5, gate G3).
- *
- * Reads one raw task entry's required metadata and resolves the persona,
- * scenario and routing references it declares against the registered kits. It
- * never reads the filesystem: the walker hands it already-parsed entries.
- */
 import { PERSONAS_BY_ID, personaVariant } from '@rp/persona-kit'
 import { SCENARIOS_BY_ID, scenarioVariant, type ScenarioVariant } from '@rp/scenario-kit'
 import type { TaskEntry } from './schema.js'
 import type { TaskViolation } from './violations.js'
 
-/** The M0 provenance and annotation contract, checked before the schema. */
 export function checkRequiredMetadata(
   raw: unknown,
   path: string,

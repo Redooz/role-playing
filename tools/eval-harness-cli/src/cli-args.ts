@@ -1,13 +1,5 @@
 import { CliUsageError } from './cli-errors.js'
 
-/**
- * Flag parsing and usage text for the eval-harness CLI.
- *
- * Pure argument handling: it never reads the environment or the filesystem, and
- * every malformed invocation becomes a `CliUsageError` for `main` to map to
- * exit code 2.
- */
-
 export const HELP_TEXT = `eval-harness - simulated-time evaluation harness (M0.1)
 
 Usage:
@@ -46,7 +38,6 @@ Notes:
     off; --require-export makes a failed export exit non-zero after artifacts
     are written. Export never changes the verdict.`
 
-/** Flags that take no value; they are stored as `"true"`. */
 export const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   'no-export',
   'require-export',

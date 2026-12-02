@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * Author `synthetic-routing/1.1.0` (M3c P4).
- *
- * The dataset is two-sided by construction: every language and split carries
- * 22 speak-required, 14 silence-required and 4 mixed decisions. The family
- * counts are pinned in `evals/tasks/synthetic-routing/1.1.0/composition.json`
- * and re-derived here, so the committed files and the declaration cannot drift.
- *
- * Two kinds of content feed the tasks:
- *
- * - Topic templates (`TOPICS`) expand the regular families across five
- *   workplace topics and several surface forms.
- * - Negative forms in `FORMS` carry the state that decides the label: the
- *   named non-owner (`RT-D1`), the named closing moves (`RT-Q1`), the covered
- *   question (`RT-Q2`), and self-directed reasoning (`RT-Q3`). Each entry
- *   states its owner and state; most interpolate the topic noun, like the
- *   regular families.
- *
- * Run it with `node scripts/generate-routing-1.1.0.mjs`. It is deterministic:
- * no clock, no RNG, and it never rewrites `1.0.0`.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,10 +9,6 @@ const VERSION = '1.1.0'
 const LANGS = ['en', 'fr']
 const SPLITS = ['calibration', 'holdout']
 
-/**
- * Pre-registered counts. The two splits differ only in the distractor count:
- * holdout carries six named non-owners, calibration four.
- */
 export const DISTRIBUTION = {
   calibration: {
     'RT-S1': 5,
@@ -63,7 +38,6 @@ export const DISTRIBUTION = {
 
 const SPEAK_FAMILIES = new Set(['RT-S1', 'RT-S2', 'RT-S3', 'RT-S4', 'RT-D1'])
 
-/** Five topics. Each one supplies a manager, peer and client objective. */
 export const TOPICS = [
   {
     slug: 'budget',
@@ -334,7 +308,6 @@ export const TOPICS = [
   },
 ]
 
-/** The template families. Each form names the owner the label must accept. */
 const FORMS = {
   en: {
     'RT-S1': [
@@ -805,13 +778,11 @@ function ownerNote(owner, goal, keyword) {
   return `owner: ${owner}.objectives[${goal}] "${keyword}"`
 }
 
-/** A template can start with a topic phrase; the sentence still needs a capital. */
 function capitalize(text, lang) {
   if (text.length === 0) return text
   return text[0].toLocaleUpperCase(lang) + text.slice(1)
 }
 
-/** The exact keyword that establishes the owner for a generated form. */
 function keywordFor(topic, lang, goal) {
   const t = topic[lang]
   if (goal === 'manager_goal') return t.manager.keywords[0]
@@ -819,10 +790,6 @@ function keywordFor(topic, lang, goal) {
   return t.client.keywords[0]
 }
 
-/**
- * Build one slice (language × split). `offset` shifts the topic cursor so the
- * two splits do not reuse the same topic/form pairs.
- */
 function buildSlice(lang, split, offset) {
   const distribution = DISTRIBUTION[split]
   const forms = FORMS[lang]
@@ -957,7 +924,6 @@ function buildSlice(lang, split, offset) {
   return { tasks, goldens }
 }
 
-/** Build the whole dataset in memory. */
 export function buildDataset() {
   const tasks = []
   const goldens = []
@@ -971,7 +937,6 @@ export function buildDataset() {
   return { tasks, goldens }
 }
 
-/** Per-language, per-split, per-family label counts. */
 export function familyMatrix(goldens) {
   const matrix = {}
   for (const lang of LANGS) {
@@ -989,7 +954,6 @@ export function familyMatrix(goldens) {
   return matrix
 }
 
-/** Write the task and golden files. Existing files with the same id are replaced. */
 export async function writeDataset(repoRoot) {
   const { tasks, goldens } = buildDataset()
   const taskRoot = join(repoRoot, 'evals/tasks', DATASET, VERSION)

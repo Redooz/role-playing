@@ -3,14 +3,6 @@ import { routingOutcomeLabelSchema } from '../tasks/schema.js'
 import { labelClass, type LabelClass } from '../tasks/label-class.js'
 import type { RoutingDecisionArtifact } from './routing.js'
 
-/**
- * Pure routing-matrix aggregation for M3a D5/D6.
- *
- * No arm is selected here. The report keeps every metric per arm and per
- * language, treats incomplete infrastructure as its own count, and never turns a
- * missing cost into zero.
- */
-
 export interface RoutingMatrixEntry {
   readonly armId: string
   readonly lang: 'en' | 'fr'
@@ -27,25 +19,14 @@ interface LatencySummary {
   readonly max: number
 }
 
-/**
- * One label class's readings.
- *
- * `completed` is the only rate denominator; an incomplete decision is counted,
- * never a pass and never a zero. `rate` is `null` when nothing completed.
- */
 interface ClassReading {
-  /** Every completed or incomplete decision in the class. */
   readonly total: number
-  /** Decisions with an outcome to judge. */
   readonly completed: number
-  /** Infrastructure-incomplete or timeout decisions. */
   readonly incomplete: number
   readonly appropriate: number
-  /** `appropriate / completed`; `null` on a zero denominator. */
   readonly rate: number | null
 }
 
-/** A class that is counted and reported but never rated. */
 interface ClassTotals {
   readonly total: number
   readonly completed: number
@@ -77,7 +58,6 @@ function classTotals(tally: ClassTally): ClassTotals {
   return { total: tally.total, completed: tally.completed, incomplete: tally.incomplete }
 }
 
-/** True when a completed decision answers its own label class correctly. */
 export function classAppropriate(
   klass: 'speak' | 'silence',
   outcome: RoutingDecision['outcome'],
@@ -95,10 +75,6 @@ export interface RoutingArmLanguageReport {
   readonly n: number
   readonly completed: number
   readonly incomplete: number
-  /**
-   * Per label class readings. `mixed` accepts both a persona and a learner
-   * yield, so it is counted and excluded from both class rates.
-   */
   readonly classes: {
     readonly speak: ClassReading
     readonly silence: ClassReading
@@ -110,7 +86,6 @@ export interface RoutingArmLanguageReport {
   readonly falseSpeakRate: number | null
   readonly falseYield: number
   readonly falseYieldRate: number | null
-  /** Calls that hit the deadline. Incomplete, never a fallback decision. */
   readonly timeouts: number
   readonly unsettledFallbacks: number
   readonly timeoutRate: number | null
@@ -125,12 +100,6 @@ export interface RoutingArmLanguageReport {
 }
 
 export interface RoutingMatrixReport {
-  /**
-   * Version 2 adds the per-class `classes` reading to every arm. A version 1
-   * report has no class data, so the two are never interchangeable. Version 3
-   * renames the timeout axis: a timed-out call is incomplete and never a
-   * fallback, so `timeouts` is reported apart from `fallbackRate`.
-   */
   readonly schemaVersion: 3
   readonly arms: readonly RoutingArmLanguageReport[]
 }
@@ -321,7 +290,6 @@ function summarizeGroup(
   }
 }
 
-/** Build the per-arm/per-language report. Input order never changes the output order. */
 export function buildRoutingMatrix(entries: readonly RoutingMatrixEntry[]): RoutingMatrixReport {
   const groups = new Map<string, RoutingMatrixEntry[]>()
   for (const entry of entries) {

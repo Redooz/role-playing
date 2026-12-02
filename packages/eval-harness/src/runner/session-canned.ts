@@ -7,13 +7,6 @@ import { SessionTaskError, resolveSessionPrompt, type SessionPromptMode } from '
 export const SESSION_PERSONA_PROVIDER = 'persona'
 export const SESSION_PERSONA_MODEL = 'canned/persona-v1'
 
-/**
- * Build canned regression entries for a session task.
- *
- * The requests mirror the driver exactly: greeting pack for the first turn,
- * full pack afterwards, then assistant/user history. A recording is keyed by
- * the full request hash, so a prompt or locale change invalidates it.
- */
 export function buildSessionCannedEntries(
   task: TaskEntry,
   currentDate: string,

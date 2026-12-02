@@ -1,11 +1,3 @@
-/**
- * Keyword extraction shared by routing-context objectives and fact ownership.
- *
- * The stop-word list and the token rules are frozen: changing them changes the
- * deterministic policy's objective keywords, so this module must keep the M2/M3
- * behaviour byte-identical.
- */
-
 const STOP_WORDS: ReadonlySet<string> = new Set([
   'the',
   'and',
@@ -56,12 +48,10 @@ const STOP_WORDS: ReadonlySet<string> = new Set([
   'leur',
 ])
 
-/** Lowercase and Unicode-normalise text for matching. */
 export function normalizeKeywordText(text: string, lang: 'en' | 'fr'): string {
   return text.normalize('NFKC').toLocaleLowerCase(lang)
 }
 
-/** Split text into content tokens; the rule is frozen for compatibility. */
 export function tokens(text: string, lang: 'en' | 'fr'): string[] {
   return text
     .normalize('NFKC')
@@ -70,7 +60,6 @@ export function tokens(text: string, lang: 'en' | 'fr'): string[] {
     .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
 }
 
-/** Keep non-empty values in first-seen order. */
 export function unique(values: readonly string[]): string[] {
   return [...new Set(values.filter((value) => value.trim() !== ''))]
 }

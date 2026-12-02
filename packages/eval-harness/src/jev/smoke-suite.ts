@@ -31,7 +31,6 @@ function smokeCase(role: JevSmokeRole, judgment: JevJudgment): JevSmokeCase {
   }
 }
 
-/** The pre-registered 3-question canary from M0 gate G4. */
 export const JEV_SMOKE_CASES: readonly JevSmokeCase[] = [
   smokeCase('english', buildEnglishSmokeJudgment()),
   smokeCase('french', buildFrenchSmokeJudgment()),
@@ -60,17 +59,6 @@ export interface JevSmokeReport {
   readonly totalCostUsd: number
 }
 
-/**
- * Run the canary and evaluate gate G4.
- *
- * Pass requires:
- * - English and French answers from the pinned model with a complete,
- *   in-range distribution;
- * - the unsettled answer to complete without throwing and to keep both sides
- *   strictly inside (0, 1), i.e. not forced to a side.
- *
- * Any failure code is reported explicitly. Nothing is coerced to a label.
- */
 export async function runJevSmokeSuite(grader: JevGrader): Promise<JevSmokeReport> {
   const observations: JevSmokeObservation[] = []
   const failures: string[] = []
@@ -143,7 +131,6 @@ export async function runJevSmokeSuite(grader: JevGrader): Promise<JevSmokeRepor
   }
 }
 
-/** Throw a readable error when the canary report does not satisfy G4. */
 export function assertJevSmokeSuite(report: JevSmokeReport): void {
   if (report.passed) return
   throw new Error(`Jev smoke suite ${report.suiteId} failed:\n- ${report.failures.join('\n- ')}`)

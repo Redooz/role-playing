@@ -1,13 +1,6 @@
 import { canonicalizeLocale } from '@rp/shared'
 import type { ScenarioObjective, ScenarioSpec, ScenarioVariant } from './scenario.js'
 
-/**
- * Scenario lookup and validation entry points (M2 D2).
- *
- * Kept separate from the Zod declarations so the behaviour-bearing selection
- * path can be mutation-tested without mutating schema literals.
- */
-
 export class ScenarioVariantMissingError extends Error {
   readonly scenarioId: string
   readonly locale: string
@@ -22,7 +15,6 @@ export class ScenarioVariantMissingError extends Error {
   }
 }
 
-/** Select exactly one locale variant. Never falls back to another locale. */
 export function scenarioVariant(scenario: ScenarioSpec, locale: string): ScenarioVariant {
   const canonical = canonicalizeLocale(locale)
   const variant = scenario.variants[canonical]
@@ -30,7 +22,6 @@ export function scenarioVariant(scenario: ScenarioSpec, locale: string): Scenari
   return variant
 }
 
-/** An objective without `personaIds` applies to every persona in the variant. */
 export function objectiveAppliesToPersona(
   objective: ScenarioObjective,
   personaId: string,
@@ -38,7 +29,6 @@ export function objectiveAppliesToPersona(
   return objective.personaIds === undefined || objective.personaIds.includes(personaId)
 }
 
-/** The objectives one persona may see. Order follows the variant data. */
 export function objectivesForPersona(
   variant: ScenarioVariant,
   personaId: string,

@@ -2,15 +2,6 @@ import type { Clock } from '@rp/shared'
 import type { PersonaPolicyInput, PersonaTurnPolicy, SessionArbiterInput } from './arbiter-port.js'
 import { decideWithin, interjectRequestFor } from './policy-decisions.js'
 
-/**
- * The interjection half of one active grant.
- *
- * Every candidate answers through the policy port. A timeout or an error is a
- * failed policy call, never a decline; a malformed request is a failed call,
- * never a fabricated request. The arbiter collects the accepted requests with
- * its own comparator and this module never grants, revokes or orders a turn.
- */
-
 export interface InterjectionTurn {
   readonly turnId: string
   readonly grantId: string
@@ -20,7 +11,6 @@ export interface InterjectionHost<Context> {
   readonly clock: Clock
   readonly policy: PersonaTurnPolicy<Context>
   readonly requestWindowMs: number
-  /** Personas that may interject: not the holder, not declined, not failed. */
   readonly candidates: readonly { readonly personaId: string }[]
   readonly policyInput: (
     personaId: string,

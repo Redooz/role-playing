@@ -11,22 +11,12 @@ import type { SessionDirectorContext } from '@rp/session-core'
 import { canonicalizeLocale } from '@rp/shared'
 import { optionalLiveEnv, requireLiveEnv } from './live-provider.js'
 
-/**
- * CLI factory for V1 async phase Director wiring (V1 D4).
- *
- * Mirrors `apps/cli/src/director.adapter.ts` so live simulated-user runs drive
- * the exact same `DirectorInput` contract and plain-text turn stage renderer
- * used by the CLI.
- */
-
 export interface DirectorFactoryOptions {
   readonly config: DirectorRegistration
   readonly env: NodeJS.ProcessEnv
-  /** Override adapter creation in tests without network calls. */
   readonly createDirector?: (options: DirectorLlmAdapterOptions) => DirectorPort
 }
 
-/** Build a per-task Director wiring factory from manifest registration. */
 export function createDirectorFactory(
   options: DirectorFactoryOptions,
 ): (task: TaskEntry) => SessionDirectorWiring | undefined {

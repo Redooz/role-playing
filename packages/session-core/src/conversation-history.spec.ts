@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { ConversationHistory } from './conversation-history.js'
 import type { ConversationMessage } from './arbiter-port.js'
 
-/**
- * Bounded history, including the two rules a long session depends on: the
- * greeting survives trimming, and the retained context starts with a user turn.
- */
-
 function message(
   role: 'user' | 'assistant',
   content: string,

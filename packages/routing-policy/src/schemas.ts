@@ -3,14 +3,6 @@ import { z } from 'zod'
 import { routingMoveJudgmentsRecordSchema } from './move-judgments.js'
 import { routingOwnerSchema } from './owner-state.js'
 
-/**
- * Offline routing contracts for M3a.
- *
- * These schemas describe a decision after a committed user utterance. They are
- * deliberately separate from the live grant lifecycle: M3a selects an offline
- * outcome, while M3b owns leases, revocation and interjection.
- */
-
 export const ROUTING_SCHEMA_VERSION = '1.1.0'
 export const ROUTING_DECISION_SCHEMA_VERSION = '1.1.0'
 export const DETERMINISTIC_POLICY_VERSION = 'm3a-routing-policy-v1'
@@ -51,7 +43,6 @@ export type RoutingTranscriptTurn = z.infer<typeof routingTranscriptTurnSchema>
 export const routingObjectiveSchema = z.strictObject({
   id: entityIdSchema,
   description: textSchema,
-  /** Concrete lexical cues used by the deterministic public-feature policy. */
   keywords: z.array(textSchema).min(1),
 })
 
@@ -60,7 +51,6 @@ export type RoutingObjective = z.infer<typeof routingObjectiveSchema>
 export const routingPersonaSchema = z.strictObject({
   id: entityIdSchema,
   displayName: textSchema,
-  /** Other names the learner may use when addressing this persona. */
   aliases: z.array(textSchema),
   role: textSchema,
   objectives: z.array(routingObjectiveSchema).min(1),
@@ -78,9 +68,7 @@ export const routingContextSchema = z
     lang: sessionLanguageSchema,
     transcript: z.array(routingTranscriptTurnSchema).min(1),
     personas: z.array(routingPersonaSchema).min(2).max(3),
-    /** Public scenario ownership parsed from facts; never from labels. */
     owners: z.array(routingOwnerSchema).default([]),
-    /** Objectives already covered by earlier persona turns, according to public state. */
     coveredObjectiveIds: z.array(entityIdSchema),
   })
   .superRefine((context, ctx) => {
@@ -268,11 +256,8 @@ export const routingDecisionSchema = z
     outcome: routingOutcomeSchema,
     requests: z.array(turnRequestSchema),
     declines: z.array(routingDeclineSchema),
-    /** Eligible personas whose required judgment landed inside the unsettled band. */
     unsettledPersonas: z.array(entityIdSchema),
-    /** Deterministic feature judgments; absent for a move-judgment arm. */
     judgments: z.record(entityIdSchema, routingJudgmentsSchema).optional(),
-    /** Rubric v2 move judgments; absent for a deterministic feature arm. */
     moveJudgments: routingMoveJudgmentsRecordSchema.optional(),
     fallback: routingFallbackSchema,
   })
@@ -479,12 +464,10 @@ export const routingDecisionSchema = z
 
 export type RoutingDecision = z.infer<typeof routingDecisionSchema>
 
-/** Parse a routing context at a runner or task boundary. */
 export function parseRoutingContext(input: unknown): RoutingContext {
   return routingContextSchema.parse(input)
 }
 
-/** Parse a routing decision before it is persisted. */
 export function parseRoutingDecision(input: unknown): RoutingDecision {
   return routingDecisionSchema.parse(input)
 }

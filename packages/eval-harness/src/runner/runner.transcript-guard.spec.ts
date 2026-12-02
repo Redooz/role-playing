@@ -11,17 +11,6 @@ import type { CompletionProvider } from './canned-provider.js'
 import { HarnessConfigError } from './errors.js'
 import { executeRun } from './runner.js'
 
-/**
- * `executeRun`'s §2.1 transcript guard, driven through a stubbed producer.
- *
- * The replay and session producers only ever emit §2.1 events with the matching
- * content class, so `executeRun`'s own transcript validation (record kind,
- * guard violations, content class) is unreachable through a real task file.
- * This spec replaces `replayTask` with a fabricator and keeps every other
- * export of `./replay.js` real, so the runner itself, the guards, the grader,
- * the result artifact and the verdict all run for real.
- */
-
 const producer = vi.hoisted(() => ({
   next: null as null | (() => Promise<unknown>),
   calls: 0,
@@ -45,7 +34,6 @@ const TASK_ID = 'en-b1-report-deadline-001'
 const RUN_ID = 'runner-transcript-guard'
 const FIXED_WALL = (): number => 1_700_000_000_000
 
-/** The clean-run readings every guardrail is compared against. */
 const BASELINE_METRICS = {
   'replay.deterministic_rate': 1,
   'transcript.schema_valid_rate': 1,
@@ -54,7 +42,6 @@ const BASELINE_METRICS = {
   'run.failure_rate': 0,
 } as const
 
-/** A replay-only manifest that registers every metric this spec reads. */
 function guardManifest(): Record<string, unknown> {
   return {
     schemaVersion: '3.0.0',
@@ -91,7 +78,6 @@ function guardManifest(): Record<string, unknown> {
   }
 }
 
-/** The mocked producer never reaches the provider; this only proves that. */
 function unusedProvider(): CompletionProvider & { readonly calls: () => number } {
   let calls = 0
   return {

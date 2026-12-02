@@ -2,52 +2,28 @@ import { performance } from 'node:perf_hooks'
 
 import { summarizeDurations, type PercentileSummary } from './percentiles.js'
 
-/**
- * Wall-clock measurement core for the latency harness.
- *
- * Wall-clock timing (`performance.now()`) is legitimate here: this is a
- * benchmark, not engine code. The simulated-time rule in the architecture plan
- * (§2.3) applies to the session engine and eval replay, not to measuring real
- * hardware cost. At M0 the harness only records harness overhead (fake-clock
- * dispatch, event serialization, transcript append); **no latency budget is frozen
- * at M0**. Budgets freeze only once real measurements exist (§2.4).
- */
-
-/** Result of measuring one workload. Durations are milliseconds. */
 export interface MeasurementReport {
   readonly workload: string
   readonly iterations: number
   readonly warmupIterations: number
-  /** Sum of the measured durations, excluding warmup. */
   readonly totalMs: number
   readonly durationsMs: readonly number[]
   readonly percentiles: PercentileSummary
 }
 
 interface BaseMeasureOptions {
-  /** Iterations to run and discard before measuring. Defaults to 10% of N. */
   readonly warmupIterations?: number
-  /** Wall-clock source. Defaults to `performance.now`; injectable for unit tests. */
   readonly now?: () => number
 }
 
 export interface SyncMeasureOptions extends BaseMeasureOptions {
-  /**
-   * Runs before every warmup and measured iteration, outside the timed section.
-   * Use it to rebuild inputs that a run consumes (for example a fresh fake clock).
-   */
   readonly beforeEach?: (iteration: number) => void
 }
 
 export interface AsyncMeasureOptions extends BaseMeasureOptions {
-  /** Async variant of `beforeEach`; awaited before the timed section. */
   readonly beforeEach?: (iteration: number) => void | Promise<void>
 }
 
-/**
- * Run a synchronous workload `iterations` times, discard a warmup phase, and
- * summarize the measured wall durations.
- */
 export function measureSync(
   workload: string,
   iterations: number,
@@ -69,11 +45,6 @@ export function measureSync(
   return buildReport(workload, warmupIterations, durationsMs)
 }
 
-/**
- * Run an asynchronous workload `iterations` times, discard a warmup phase, and
- * summarize the measured wall durations. Async workloads (such as fake-clock
- * dispatch) are timed across their full `await`.
- */
 export async function measureAsync(
   workload: string,
   iterations: number,

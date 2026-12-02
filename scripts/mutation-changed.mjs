@@ -5,19 +5,6 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { scoreMutants } from './mutation-floor.mjs'
 
-/**
- * Mutation testing for one layer's changed files only.
- *
- * The full `npm run mutation` is the close-out/scheduled gate: it mutates the
- * whole behaviour-bearing tree and checks every package floor. Running it after
- * each small layer spends most of its time re-testing files nobody touched.
- * This script mutates only files changed against a base ref and compares each
- * changed file with its recorded per-file floor, so the loop stays proportional
- * to the diff.
- *
- * Usage: npm run mutation:changed -- [--base <ref>]
- */
-
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 function gitLines(args) {
@@ -25,7 +12,6 @@ function gitLines(args) {
   return output.split('\n').filter((line) => line !== '')
 }
 
-/** Changed tracked and untracked files against `base`, unique and sorted. */
 export function changedFiles(base, git = gitLines) {
   return [
     ...new Set([
@@ -35,7 +21,6 @@ export function changedFiles(base, git = gitLines) {
   ].sort()
 }
 
-/** Files that Stryker's configured mutation patterns would actually mutate. */
 export function inMutationScope(files, mutatePatterns) {
   const positives = mutatePatterns.filter((pattern) => !pattern.startsWith('!'))
   const negatives = mutatePatterns
@@ -57,7 +42,6 @@ function formatScore(score) {
   return `${score.total.toFixed(2)}% total / ${score.covered.toFixed(2)}% covered`
 }
 
-/** Compare each changed file with its recorded per-file floor. */
 export function compareFileFloors(files, reportFiles, baselineFiles) {
   const lines = []
   const failures = []

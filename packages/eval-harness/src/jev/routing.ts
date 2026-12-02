@@ -23,7 +23,6 @@ import type {
   JevQuestionSet,
 } from './types.js'
 
-/** Frozen routing rubric v2. Any wording change creates a new version. */
 export const M3D_ROUTING_RUBRIC_VERSION = 'm3d-routing-rubric-v2'
 
 export const CENTRAL_SPEAKER_QUESTION_ID = 'best_speaker'
@@ -38,9 +37,7 @@ export const MOVE_QUESTION_IDS = {
 export const DIRECTLY_ADDRESSED_QUESTION_ID = 'directly_addressed'
 
 export interface RoutingCentralJudgment {
-  /** The four atomic self-directed move answers. */
   readonly move: RoutingMoveJudgments
-  /** Choice winner, only when the turn has one declared pair of owners. */
   readonly selectedPersonaId?: string
 }
 
@@ -72,7 +69,6 @@ interface ConversationTurn {
   readonly text: string
 }
 
-/** The public conversation shape shared by routing and turn-taking judgments. */
 export function conversationFor(context: RoutingContext): ConversationTurn[] {
   const names = new Map(context.personas.map((persona) => [persona.id, persona.displayName]))
   return context.transcript.map((turn) =>
@@ -86,7 +82,6 @@ export function conversationFor(context: RoutingContext): ConversationTurn[] {
   )
 }
 
-/** Public ownership state: topic, persona ids and the audit trail. */
 function publicOwners(context: RoutingContext): Record<string, unknown>[] {
   return context.owners.map((owner) => ({
     topic: owner.topic,
@@ -224,7 +219,6 @@ function personaQuestions(context: RoutingContext): JevQuestionSet {
   }
 }
 
-/** Build the public central state and its move Nouls, plus the pair Choice. */
 export function buildCentralRoutingJudgment(context: RoutingContext): JevBatchJudgment {
   return declareJevBatchJudgment({
     metadata: {
@@ -242,7 +236,6 @@ export function buildCentralRoutingJudgment(context: RoutingContext): JevBatchJu
   })
 }
 
-/** Build one persona's private-view state and its four moves plus direct address. */
 export function buildPersonaRoutingJudgment(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -311,7 +304,6 @@ function failureOf(error: unknown, fallback: string, questionIds: readonly strin
   }
 }
 
-/** Jev-backed routing judge. The caller owns deadlines and fallback. */
 export function createJevRoutingJudge(jev: Pick<JevClient, 'decideMany'>): JevRoutingJudge {
   return {
     async judgeCentral(context) {

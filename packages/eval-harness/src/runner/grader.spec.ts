@@ -19,10 +19,6 @@ import {
 import type { RunManifest } from './manifest.js'
 import type { TrialSpeechMetrics } from './speech.js'
 
-/**
- * The deterministic grader only reads `context.trials`; the manifest is carried
- * for symmetry with semantic graders (which need the rubric and languages).
- */
 const manifest: RunManifest = {
   schemaVersion: '3.0.0',
   run: { runId: 'grader-spec', suite: 'grader-spec', purpose: 'capability' },

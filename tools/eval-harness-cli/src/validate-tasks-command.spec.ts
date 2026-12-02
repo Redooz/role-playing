@@ -7,11 +7,6 @@ import { CliUsageError } from './cli-errors.js'
 import type { CliIo } from './cli-contract.js'
 import { validateTasksCommand } from './validate-tasks-command.js'
 
-/**
- * `validate-tasks` is gate G3 at the terminal: exit 0 only for a clean tree,
- * one stderr line per violation, and the `evals/` path it inspected.
- */
-
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
 

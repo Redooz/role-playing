@@ -1,6 +1,5 @@
 import { definePersona } from '../persona.js'
 
-/** Peer colleague: collaborative, informal, curious, asks clarifying questions. */
 export const peerPersona = definePersona({
   id: 'peer',
   version: '1.0.0',

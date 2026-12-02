@@ -6,13 +6,6 @@ import type { CliIo } from './cli-contract.js'
 import { readRunArtifact } from './cli-workspace.js'
 import { formatComparison } from './output.js'
 
-/**
- * The `compare` command.
- *
- * Compares a committed, accepted baseline artifact with a run directory and
- * prints every axis separately. Exit 0 means every axis passed; 1 means a
- * regression or an inconclusive candidate; 2 is a usage error.
- */
 export async function compareCommand(flags: Map<string, string>, io: CliIo): Promise<number> {
   assertKnownFlags(flags, ['baseline', 'run', 'repo-root'])
 

@@ -232,7 +232,6 @@ interface UsageJudgeOptions {
   readonly centralUsage?: JevBatchSuccess['usage']
 }
 
-/** A judge whose per-call usage can be varied without changing its decisions. */
 function usageJudge(options: UsageJudgeOptions = {}): JevRoutingJudge {
   return {
     async judgeCentral() {
@@ -252,7 +251,6 @@ function usageJudge(options: UsageJudgeOptions = {}): JevRoutingJudge {
   }
 }
 
-/** A judge whose transport fails with the given message. */
 function throwingJudge(message: string): JevRoutingJudge {
   return {
     async judgeCentral() {
@@ -271,7 +269,6 @@ function usagesByPersona(
   return (personaId) => overrides[personaId] ?? fallback
 }
 
-/** A valid restricted shadow record; tests override only the field under test. */
 function shadowRecord(overrides: Partial<ShadowRecord> = {}): ShadowRecord {
   return {
     schemaVersion: SHADOW_SCHEMA_VERSION,

@@ -7,25 +7,13 @@ import {
 import type { TextModelPort } from '@rp/session-core'
 import { createPacedProviderFactory, optionalLiveEnv, requireLiveEnv } from './live-provider.js'
 
-/**
- * Dedicated per-trial provider factory for simulated learners (V1 D4).
- *
- * Uses OpenRouter with `reasoningEffort: 'none'` (explicitly disabling default
- * adaptive thinking on models like `anthropic/claude-haiku-5.5`, unlike
- * `include_reasoning: false` which only hides reasoning chunks) and a bounded
- * token cap, while deliberately omitting `temperature`, `topP` and `seed` so
- * models that reject sampling parameters run cleanly.
- */
-
 export const SIMULATED_USER_MAX_TOKENS = 256
 
 export interface SimulatedUserProviderOptions {
   readonly model: string
   readonly env: NodeJS.ProcessEnv
   readonly paceMs: number
-  /** Override adapter construction in tests. */
   readonly createModel?: (options: OpenRouterTextModelOptions) => TextModelPort
-  /** Override 429 backoff durations in tests. */
   readonly retryBackoffMs?: readonly number[]
 }
 

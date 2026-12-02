@@ -36,7 +36,6 @@ function loadManifestRaw(): Record<string, unknown> {
 
 const fixedWallClock = (): number => 1_700_000_000_000
 
-/** An async stream whose first read rejects, so a trial fails at the provider. */
 function failingStream(message: string): AsyncIterable<CompletionChunk> {
   return {
     [Symbol.asyncIterator]() {
@@ -415,7 +414,6 @@ function hangingProvider(label = 'hanging'): CompletionProvider {
   }
 }
 
-/** Streams a fixed reply, records every request and counts disposals. */
 function recordingProvider(requests: string[][] = []): CompletionProvider & {
   readonly disposed: () => number
 } {
@@ -435,18 +433,6 @@ function recordingProvider(requests: string[][] = []): CompletionProvider & {
   }
 }
 
-/**
- * Run `start` while advancing fake timers, so a per-trial wall-clock budget can
- * expire without waiting for it. Only `setTimeout`/`clearTimeout` are faked so
- * file IO and `setImmediate` still make progress.
- *
- * The loop bounds **real** elapsed time, not iterations. Every real filesystem
- * await before the trial registers its budget timer would otherwise spend the
- * same fixed step budget: a cold or slow checkout can burn 2000 `setImmediate`
- * turns before the first timer exists, and the run then looks stuck even though
- * nothing is wrong. A genuine hang still fails here, before Vitest's own
- * timeout, because a step only costs microseconds.
- */
 async function runWithAdvancedTime<T>(start: () => Promise<T>): Promise<T> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {

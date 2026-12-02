@@ -58,7 +58,6 @@ export interface ContextOptions {
   readonly transcript?: RoutingContext['transcript']
 }
 
-/** Parse a realistic two/three-persona context for D1 unit and mutation tests. */
 export function makeContext(options: ContextOptions = {}): RoutingContext {
   return parseRoutingContext({
     decisionId: options.decisionId ?? 'decision-1',

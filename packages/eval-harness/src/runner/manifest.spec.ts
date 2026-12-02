@@ -40,7 +40,6 @@ const repoRoot = resolve(here, '../../../..')
 const examplePath = join(repoRoot, 'evals/manifests/m0-canned-replay.json')
 const incompletePath = join(repoRoot, 'evals/manifests/m0-incomplete-missing-limits.json')
 
-/** Sections the pre-registered manifest must contain (gate G2). */
 const REQUIRED_SECTIONS = [
   'run',
   'tasks',
@@ -274,7 +273,6 @@ function messagesAt(schema: ParseableSchema, input: unknown, path: string): stri
     .map((issue) => issue.message)
 }
 
-/** A custom refinement issue also declares its Zod issue code. */
 function customIssue(
   schema: ParseableSchema,
   input: unknown,
@@ -287,7 +285,6 @@ function pathsOf(schema: ParseableSchema, input: unknown): string[] {
   return issuesOf(schema, input).map((issue) => issue.path)
 }
 
-/** One manifest-level issue, found by its rendered path. */
 function manifestIssue(input: unknown, path: string): { path: string; message: string } {
   const result = validateManifest(input)
   if (result.ok) throw new Error(`expected the manifest to be rejected at ${path}`)

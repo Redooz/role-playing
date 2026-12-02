@@ -217,7 +217,6 @@ describe('verdict matrix', () => {
 const TARGET_METRIC = 'agent.task_success'
 const GUARDRAIL_METRIC = 'latency.first_token_ms'
 
-/** A complete capability manifest built inline; no fixture file is read. */
 function inlineRawManifest(): Record<string, unknown> {
   return {
     schemaVersion: '3.0.0',
@@ -257,7 +256,6 @@ interface InlineVerdictOptions {
   readonly baselineMetrics?: Record<string, number>
 }
 
-/** Defaults: target improves by 0.25, guardrail improves by 10, everything holds. */
 function inlineVerdict(manifest: RunManifest, options: InlineVerdictOptions = {}): RunVerdict {
   return computeVerdict({
     manifest,

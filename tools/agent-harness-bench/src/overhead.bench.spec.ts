@@ -12,18 +12,6 @@ import {
   type SyncWorkload,
 } from './workloads.js'
 
-/**
- * M0 harness-overhead benchmark (D7 / gate G5).
- *
- * This file only runs under the `bench` Vitest project (`*.bench.spec.ts`); the
- * unit project excludes it, so the PR gate never pays for wall-time work.
- *
- * Wall-clock timing is correct here because this is a benchmark, not engine
- * code. The simulated-time rule applies to replay inside the engine. At M0 the
- * harness measures its own overhead — fake-clock dispatch, event serialization,
- * and transcript append — and records it. **No latency budget is frozen at M0.**
- */
-
 const DEFAULT_ITERATIONS = 500
 
 function resolveIterations(): number {

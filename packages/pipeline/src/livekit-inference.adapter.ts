@@ -12,37 +12,15 @@ import {
   type TextRequestTiming,
 } from './openai-compatible.js'
 
-/**
- * LiveKit Inference text adapter — probe/comparison use.
- *
- * LiveKit Inference exposes an OpenAI-compatible chat-completions gateway.
- * Authentication is a short-lived JWT signed with the project's LiveKit API key
- * and secret; there is no per-provider key. The token carries an `inference`
- * grant and is minted per request, so a long run never holds an expired token.
- *
- * This is **not** the product persona path: the fixed model stays Groq
- * `openai/gpt-oss-20b`. The adapter exists so `google/gemma-4-31b-it` can be
- * measured against the same session driver, and it is always labelled a probe.
- */
-
 export const LIVEKIT_INFERENCE_DEFAULT_BASE_URL = 'https://agent-gateway.livekit.cloud/v1'
 export const LIVEKIT_GEMMA_MODEL = 'google/gemma-4-31b-it'
 
-/**
- * Generation profile for the Gemma probe.
- *
- * Gemma does not use a reasoning channel here: LiveKit turns reasoning on only
- * when `reasoning_effort` is a non-`none` value, and a spoken role-play turn
- * must not spend its token budget on hidden reasoning. The token cap leaves
- * room for a normal multi-sentence reply.
- */
 export const LIVEKIT_GENERATION_PARAMETERS: OpenAiGenerationOptions = {
   temperature: 0.6,
   topP: 0.95,
   maxCompletionTokens: 1024,
 }
 
-/** Short-lived token; LiveKit's own SDK uses a ten-minute default. */
 export const LIVEKIT_TOKEN_TTL_SECONDS = 600
 
 export type LiveKitInferenceRequestTiming = TextRequestTiming
@@ -50,17 +28,13 @@ export type LiveKitInferenceRequestTiming = TextRequestTiming
 export interface LiveKitInferenceTextModelOptions {
   readonly apiKey: string
   readonly apiSecret: string
-  /** LiveKit Inference model id, for example `google/gemma-4-31b-it`. */
   readonly model: string
-  /** Override for tests, staging or a proxy. */
   readonly baseUrl?: string
   readonly fetchImpl?: typeof fetch
   readonly onTiming?: (timing: LiveKitInferenceRequestTiming) => void
   readonly now?: () => number
-  /** Injected clock for the JWT `exp` claim; tests only. */
   readonly nowSeconds?: () => number
   readonly tokenTtlSeconds?: number
-  /** Override the fixed generation profile (tests or a probe only). */
   readonly generation?: OpenAiGenerationOptions
 }
 
@@ -82,13 +56,6 @@ function base64UrlJson(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString('base64url')
 }
 
-/**
- * Mint the access token LiveKit Inference expects.
- *
- * Shape mirrors `livekit-server-sdk`'s `AccessToken` with
- * `addInferenceGrant({ perform: true })`: HS256, issuer is the API key,
- * subject `agent`, `nbf: 0`, and an `inference.perform` grant.
- */
 export function createLiveKitInferenceAccessToken(options: {
   readonly apiKey: string
   readonly apiSecret: string

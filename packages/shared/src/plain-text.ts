@@ -1,47 +1,16 @@
-/**
- * Plain-text speech policy (M2 D3b).
- *
- * Persona speech must contain no Markdown and no emoji. A prompt instruction is
- * a request, not a guarantee, so this module is the deterministic enforcement
- * layer: the pipeline decorator applies it to every streamed chunk before the
- * driver, transcript or history sees the text.
- *
- * The sanitizer is intentionally conservative about false positives. Ordinary
- * prose may contain `*`, `_`, `#`, `>` or `|`; only constructs that are
- * unambiguously Markdown are removed. Emoji are removed as grapheme-like
- * clusters (ZWJ sequences, flags, keycaps and modifiers), never as lone code
- * units, so a family emoji cannot be split into visible pieces.
- */
-
-/** Counts observed while filtering one response. */
 export interface SpeechTextStats {
-  /** Markdown constructs removed. */
   readonly markdownCount: number
-  /** Emoji clusters removed. */
   readonly emojiCount: number
-  /** True when filtering left no text at all. */
   readonly emptyAfterFilter: boolean
 }
 
-/** Result of analysing one complete string. */
 export interface SpeechTextAnalysis extends SpeechTextStats {
   readonly text: string
 }
 
-/**
- * Emoji clusters:
- * - a regional-indicator pair (a flag);
- * - a keycap sequence (`1️⃣`, `#️⃣`, `*️⃣`);
- * - an extended pictographic, with an optional variation selector, skin-tone
- *   modifier and any number of ZWJ-joined pictographics.
- *
- * Digits, `#` and `*` are matched only as part of a keycap sequence, so plain
- * numbers and punctuation survive.
- */
 const EMOJI_PATTERN =
   /(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?\p{Emoji_Modifier}?)*)/gu
 
-/** Presentation selectors and joiners left behind after cluster removal. */
 const EMOJI_RESIDUE_PATTERN = /[\uFE0E\uFE0F\u200D]/gu
 
 interface ReplaceResult {
@@ -68,12 +37,6 @@ function replaceWithGroups(text: string, pattern: RegExp): ReplaceResult {
   return { text: next, count }
 }
 
-/**
- * Remove Markdown constructs while preserving legitimate punctuation.
- *
- * Returns the cleaned text and how many constructs were removed, so a caller
- * can report `response.markdown_count` without re-parsing the original.
- */
 export function stripMarkdown(input: string): ReplaceResult {
   let text = input
   let count = 0
@@ -112,7 +75,6 @@ export function stripMarkdown(input: string): ReplaceResult {
   return { text: normalizeWhitespace(text), count }
 }
 
-/** Remove emoji clusters and any presentation residue. */
 export function stripEmoji(input: string): ReplaceResult {
   const removed = replaceAll(input, EMOJI_PATTERN, '')
   const residue = replaceAll(removed.text, EMOJI_RESIDUE_PATTERN, '')
@@ -129,7 +91,6 @@ function normalizeWhitespace(text: string): string {
     .trim()
 }
 
-/** Analyse one complete response. The returned `text` is safe to speak. */
 export function analyzeSpeechText(input: string): SpeechTextAnalysis {
   const markdown = stripMarkdown(input)
   const emoji = stripEmoji(markdown.text)
@@ -142,24 +103,19 @@ export function analyzeSpeechText(input: string): SpeechTextAnalysis {
   }
 }
 
-/** Remove Markdown and emoji from one complete string. */
 export function sanitizeSpeechText(input: string): string {
   return analyzeSpeechText(input).text
 }
 
-/** Number of emoji clusters in `input`. */
 export function countEmoji(input: string): number {
   return [...input.matchAll(EMOJI_PATTERN)].length
 }
 
-/** Number of Markdown constructs in `input`. */
 export function countMarkdown(input: string): number {
   return stripMarkdown(input).count
 }
 
-/** Fixed accumulation bound before a stream is flushed at a safe boundary. */
 const MAX_BUFFER_CHARS = 320
-/** Characters kept back when the buffer bound forces an early flush. */
 const TAIL_GUARD_CHARS = 48
 
 const SENTENCE_BOUNDARY = /[.!?…](?:["'”’)\]]*)\s+/g
@@ -177,17 +133,6 @@ function lastBoundary(buffer: string): number {
   return end
 }
 
-/**
- * Streaming plain-text filter.
- *
- * `push` returns the part of the buffer that is safe to emit now. `flush`
- * returns the remainder and must be called once at the end of the stream.
- *
- * Boundaries are derived from the accumulated text only: sentence ends and
- * newlines when present, otherwise a bounded early flush at whitespace. Two
- * streams whose chunks concatenate to the same text therefore produce the same
- * output regardless of how the input was split.
- */
 export class SpeechTextFilter {
   #buffer = ''
   #markdownCount = 0

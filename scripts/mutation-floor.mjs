@@ -1,11 +1,3 @@
-/**
- * Pure scoring and comparison for the per-package mutation floor (M1 D9 / M1-G6).
- *
- * Kept separate from the CLI entry point so the gate logic can be tested with
- * fixture reports. A missing report, a missing package, a malformed entry or a
- * package with no scorable mutants is a **failure**, never a silent 100%.
- */
-
 export function scoreMutants(mutants) {
   let killed = 0
   let timeout = 0
@@ -55,11 +47,6 @@ export function scoreMutants(mutants) {
   }
 }
 
-/**
- * Map a report path to its workspace package. Generic on purpose: a package
- * added to the mutation scope must not fall outside the per-package floor just
- * because it is not one of the three names known today.
- */
 export function packageOf(file) {
   const match = /^(packages|apps|tools)\/([^/]+)\//.exec(file)
   if (match === null) return undefined
@@ -71,13 +58,6 @@ function percent(value) {
   return Number(value).toFixed(2)
 }
 
-/**
- * Refuse to record a baseline that lowers any existing floor.
- *
- * A new package may be added, and an existing floor may rise. Lowering the
- * global score or any existing package score is exactly what the mutation gate
- * exists to prevent, so recording refuses it before writing.
- */
 export function findBaselineRegressions(previous, next) {
   const failures = []
   if (previous === null || typeof previous !== 'object') return failures
@@ -125,12 +105,6 @@ export function findBaselineRegressions(previous, next) {
   return failures
 }
 
-/**
- * Compare a Stryker JSON report with the frozen baseline.
- *
- * Returns the global and per-package scores plus every reason the floor was
- * violated. `global` is `undefined` when the report had no files at all.
- */
 export function evaluateMutationFloor(report, baseline) {
   const failures = []
   const reportFiles =

@@ -1,12 +1,3 @@
-/**
- * Structural Director port for the session driver (V1 D3).
- *
- * `session-core` stays the lower layer: it declares the shape the driver calls
- * and `@rp/director` implements it. The union values match
- * `packages/director`'s contract; a mismatch fails structural typing at the
- * composition root.
- */
-
 export const SESSION_DIRECTOR_CUES = [
   'push_back',
   'probe',
@@ -30,7 +21,6 @@ export interface SessionDirectorDecision {
   readonly cueNote?: string
 }
 
-/** One resistance phase, structurally compatible with `ScenarioPhase`. */
 export interface SessionDirectorPhase {
   readonly id: string
   readonly goal: string
@@ -44,7 +34,6 @@ export interface SessionDirectorMessage {
   readonly personaId?: string
 }
 
-/** What the driver hands to `buildDirectorInput` after a turn commits. */
 export interface SessionDirectorContext {
   readonly messages: readonly SessionDirectorMessage[]
   readonly phase: SessionDirectorPhase | undefined
@@ -54,12 +43,10 @@ export interface SessionDirectorContext {
 }
 
 export interface SessionDirectorPort<Input> {
-  /** Model id for telemetry; never a secret. */
   readonly modelId: string
   decide(input: Input, options: { readonly signal: AbortSignal }): Promise<SessionDirectorDecision>
 }
 
-/** Input to `renderTurnCue`, mapped by the composition root to plain text. */
 export interface SessionTurnStage {
   readonly phase: SessionDirectorPhase | undefined
   readonly cue: SessionDirectorCue

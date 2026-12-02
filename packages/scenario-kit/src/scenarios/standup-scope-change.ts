@@ -1,13 +1,6 @@
 import { defineScenario } from '../scenario.js'
 import { scriptedUser } from './helpers.js'
 
-/**
- * Two-persona scope change during the daily stand-up.
- *
- * The manager removes one feature from the release; the peer owns part of that
- * work. Objectives are scoped per persona so routing relevance is defined for
- * both speakers instead of being duplicated across them.
- */
 export const standupScopeChangeScenario = defineScenario({
   id: 'standup-scope-change',
   version: '1.0.0',

@@ -13,28 +13,9 @@ import {
   personaFor,
 } from './features.js'
 
-/**
- * `det-persona` — the M3b live control arm.
- *
- * It is the existing M3a per-persona deterministic policy adapted to the live
- * policy port. It is a control arm, not an adopted routing policy: no model is
- * called, nothing is ranked twice, and the policy owns no grant lifecycle.
- *
- * Interjection is deliberately conservative. A persona asks to interject only
- * when the committed learner utterance directly addresses it while another
- * persona holds the grant. Any wider rule would need the active partial text or
- * a model judgment; neither belongs to this deterministic arm.
- */
 export const DET_PERSONA_LIVE_POLICY_ID = 'det-persona'
 export const DET_PERSONA_LIVE_POLICY_VERSION = 'm3b-det-persona-live-policy-v1'
 
-/**
- * Map a decision to the portable policy shape.
- *
- * Deterministic judgments cannot produce `unsettled`; if that ever changes, the
- * turn is a failed policy call, not a "no". The request is built lazily so the
- * error path does not fabricate a speaker.
- */
 export function policyDecisionFor(
   decision: PersonaDecision,
   requestFor: () => TurnRequest,
@@ -46,7 +27,6 @@ export function policyDecisionFor(
   return { kind: 'request', request: requestFor() }
 }
 
-/** Create one deterministic policy instance for a session or a trial. */
 export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> {
   return {
     decide(input: PersonaPolicyInput<RoutingContext>) {

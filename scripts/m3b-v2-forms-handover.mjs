@@ -1,11 +1,3 @@
-/**
- * Surface forms for `post-demo-handover` in the M3c P5 dataset.
- *
- * Counts are exact for one language: S5 8, S6 9, D1 5, Q1 2, Q2 6, Q3 5,
- * Q4 5, mixed 4. Each entry is used once per language.
- * `evidence` is a scenario fact index; the generator writes the fact text into
- * the golden note so the ownership is visible.
- */
 const FACT = (index) => ({ kind: 'fact', index })
 
 export const handoverForms = {

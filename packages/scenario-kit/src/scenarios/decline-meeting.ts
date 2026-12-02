@@ -1,13 +1,6 @@
 import { defineScenario } from '../scenario.js'
 import { scriptedUser } from './helpers.js'
 
-/**
- * External client asks to move a meeting; the learner must decline the proposed
- * slot and offer a workable alternative.
- *
- * The client is formal, diplomatic and politely impatient. `fr-CA` keeps the
- * formal register but uses Québécois business vocabulary.
- */
 export const declineMeetingScenario = defineScenario({
   id: 'decline-meeting-invitation',
   version: '1.0.0',

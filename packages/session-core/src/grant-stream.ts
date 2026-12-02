@@ -10,25 +10,14 @@ import type {
 import type { TextModelChunk } from './model-port.js'
 import { MAX_ITERATOR_CLOSE_MS, describeModelError, settleWithin } from './stream-utils.js'
 
-/**
- * One grant's streamed response.
- *
- * The stream emits `persona.response.started` and `persona.response.chunk`, and
- * nothing else: the driver owns the terminal event and the arbiter bookkeeping.
- * Every chunk is published before the arbiter sees the matching partial, so a
- * chunk is never attributed to a grant that was revoked a moment earlier.
- */
-
 export interface GrantStreamRequest {
   readonly grantId: string
   readonly personaId: string
   readonly turnId: string
   readonly expiresAtMs: number
   readonly greeting: boolean
-  /** False for the driver-minted greeting, which the arbiter never sees. */
   readonly tracked: boolean
   readonly controller: AbortController
-  /** Current cancellation cause, set by a `cancel_generation` effect. */
   readonly cancellationReason: () => ResponseCancellationReason
 }
 
@@ -39,7 +28,6 @@ export interface GrantStreamHost<Context> {
   readonly history: readonly ConversationMessage[]
   emit<Name extends SessionEventName>(type: Name, payload: EventPayloadFor<Name>): void
   reduce(input: SessionArbiterInput<Context>): Promise<void>
-  /** Ask the other personas whether they want to interject. */
   collectInterjections(): Promise<void>
 }
 

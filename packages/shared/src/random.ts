@@ -1,20 +1,9 @@
-/**
- * Seeded pseudo-random generator.
- *
- * One documented algorithm for the whole project (mulberry32) so a seed in a
- * run manifest reproduces the same sequence everywhere. Never use
- * `Math.random()` in engine or eval code.
- */
 export interface SeededRandom {
-  /** Float in [0, 1). */
   next(): number
-  /** Integer in [0, maxExclusive). */
   int(maxExclusive: number): number
-  /** True with probability `p` (default 0.5). */
   bool(p?: number): boolean
 }
 
-/** mulberry32 — small, fast, deterministic 32-bit generator. */
 export function createSeededRandom(seed: number): SeededRandom {
   if (!Number.isInteger(seed)) throw new TypeError(`Seed must be an integer: ${seed}`)
   let state = seed >>> 0

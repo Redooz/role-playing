@@ -2,14 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { AxisVerdict, ComparisonResult, RunResult } from '@rp/eval-harness'
 import { formatComparison, formatNumber, formatRunResult } from './output.js'
 
-/**
- * `formatRunResult`/`formatComparison` own the user-visible terminal contract:
- * no composite score, one line per axis, and every counter printed as measured.
- * These tests assert the exact rendered lines rather than substrings, because a
- * shifted label or a dropped counter is the defect this module can have.
- */
-
-/** The fields `formatRunResult` reads; a stored result carries more. */
 type RunResultView = {
   readonly runId: string
   readonly suite: string

@@ -16,13 +16,6 @@ export type CentralJudgmentResult =
       readonly reason: 'invalid_probability' | 'unknown_persona'
     }
 
-/**
- * Validate the two central decision-model answers before code uses them.
- *
- * A probability outside [0, 1] or a Choice winner outside the eligible set is an
- * invalid model response, never a speaker. Deadline and fallback policy stay in
- * the runner, not here.
- */
 export function interpretCentralJudgment(
   input: CentralJudgmentInput,
   eligiblePersonaIds: readonly string[],
@@ -44,7 +37,6 @@ export function interpretCentralJudgment(
   }
 }
 
-/** Validate a central judge against the context's eligible persona set. */
 export function interpretCentralJudgmentForContext(
   context: RoutingContext,
   input: CentralJudgmentInput,

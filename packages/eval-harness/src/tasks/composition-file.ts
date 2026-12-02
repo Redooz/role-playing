@@ -2,21 +2,6 @@ import { z } from 'zod'
 import { LANGS, SPLITS, type Lang, type Split } from './schema.js'
 import { renderFieldPath } from './violations.js'
 
-/**
- * The composition file contract (M3c P2, extended in V1 D4 for simulated profiles):
- * schema, reserved path and parser.
- *
- * `evals/tasks/<dataset>/<version>/composition.json` declares how many labels of
- * each class (or tasks per simulated learner profile) a version contains. The
- * counts are a pre-registered contract, so a one-sided version cannot be
- * declared and a version cannot silently lose a class or profile.
- *
- * This module owns only the file: what it must contain, where it may live, and
- * how to read it. Counting lives in `composition-units.ts`, the rules in
- * `composition-rules.ts`, and the whole-tree coordinator in `composition.ts`.
- */
-
-/** One unit is a routing label, a `speakerLabels` entry, or a simulated-learner profile. */
 export const compositionUnitSchema = z.enum([
   'routing_outcome',
   'speaker_label',
@@ -24,7 +9,6 @@ export const compositionUnitSchema = z.enum([
 ])
 export type CompositionUnitKind = z.infer<typeof compositionUnitSchema>
 
-/** Pre-registered class counts. `mixed` is counted and never folded into a class rate. */
 export const compositionClassesSchema = z.strictObject({
   speak: z.int().nonnegative(),
   silence: z.int().nonnegative(),
@@ -119,7 +103,6 @@ export type CompositionFile = ClassCompositionFile | SimulatedCompositionFile
 
 export const COMPOSITION_FILE_NAME = 'composition.json'
 
-/** The one reserved path for a version's composition. */
 export function compositionPath(dataset: string, version: string): string {
   return `evals/tasks/${dataset}/${version}/${COMPOSITION_FILE_NAME}`
 }
@@ -130,11 +113,6 @@ export interface CompositionLocation {
   readonly scope: string
 }
 
-/**
- * Parse `tasks/<dataset>/<version>/composition.json` exactly. Any other
- * `composition.json` location returns `undefined` so the walker can keep
- * reporting `INVALID_LAYOUT` for it.
- */
 export function parseCompositionPath(pathInEvals: string): CompositionLocation | undefined {
   const [kind, dataset, version, file, ...rest] = pathInEvals.split('/')
   if (kind !== 'tasks' || file !== COMPOSITION_FILE_NAME || rest.length > 0) return undefined
@@ -142,7 +120,6 @@ export function parseCompositionPath(pathInEvals: string): CompositionLocation |
   return { dataset, version, scope: `${dataset}/${version}` }
 }
 
-/** The scope key a task or a file belongs to. */
 export function compositionScope(dataset: string, version: string): string {
   return `${dataset}/${version}`
 }
@@ -151,7 +128,6 @@ export type CompositionParseResult =
   | { readonly ok: true; readonly composition: CompositionFile }
   | { readonly ok: false; readonly issues: readonly string[] }
 
-/** Parse one composition value. A failure returns the issues, never a throw. */
 export function parseComposition(value: unknown): CompositionParseResult {
   const parsed = compositionFileSchema.safeParse(value)
   if (parsed.success) return { ok: true, composition: parsed.data as CompositionFile }
@@ -161,17 +137,9 @@ export function parseComposition(value: unknown): CompositionParseResult {
   }
 }
 
-/** One composition file the walker found. */
 export interface CompositionFileRecord {
-  /** Path relative to the repository root, always with `/` separators. */
   readonly path: string
-  /** The dataset directory the file sits under. */
   readonly dataset: string
-  /** The version directory the file sits under. */
   readonly version: string
-  /**
-   * Parsed JSON. `undefined` means the file could not be parsed and the walker
-   * already reported it, so the pair counts as declared but is not re-checked.
-   */
   readonly value?: unknown
 }

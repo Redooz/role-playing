@@ -3,13 +3,6 @@ import { join } from 'node:path'
 import { taskEntrySchema, type ShadowRecord, type ShadowSummary } from '@rp/eval-harness'
 import type { TaskEntry } from '@rp/eval-harness'
 
-/**
- * Pure helpers for the M3b shadow run.
- *
- * A missing cost is `null`, never zero. `det-central` has `usage: null` because
- * it makes no model call; a Jev record with `usage: null` or `costUsd: null` is
- * unknown and makes the total unknown.
- */
 export function costOf(records: readonly ShadowRecord[]): number | null {
   let total = 0
   for (const record of records) {
@@ -78,7 +71,6 @@ export function aggregate(
   }))
 }
 
-/** Load the holdout tasks from one M3b task root. */
 export async function loadHoldoutTasks(tasksRoot: string): Promise<TaskEntry[]> {
   const tasks: TaskEntry[] = []
   for (const lang of ['en', 'fr'] as const) {

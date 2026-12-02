@@ -1,16 +1,6 @@
-/**
- * The only time source the engine is allowed to read.
- *
- * `session-core` and `eval-harness` must never call `Date.now()` directly: the
- * eval runner injects a `FakeClock` so that runs are reproducible. `advance`
- * is meaningful for simulated clocks and is a plain sleep for the real one.
- */
 export interface Clock {
-  /** Current time in milliseconds since the Unix epoch. */
   now(): number
-  /** Resolves once `ms` of clock time have passed. */
   sleep(ms: number): Promise<void>
-  /** Moves the clock forward by `ms`, resolving due sleepers in order. */
   advance(ms: number): Promise<void>
 }
 
@@ -34,12 +24,6 @@ interface Sleeper {
   readonly resolve: () => void
 }
 
-/**
- * Deterministic clock for tests and the eval runner.
- *
- * Time only moves when `advance` is called. Sleepers resolve at their exact
- * deadline, in registration order on ties, which keeps replay byte-identical.
- */
 export class FakeClock implements Clock {
   #current: number
   #seq = 0
@@ -79,7 +63,6 @@ export class FakeClock implements Clock {
     this.#current = target
   }
 
-  /** Number of sleepers that have not fired yet. */
   pendingSleepers(): number {
     return this.#sleepers.length
   }

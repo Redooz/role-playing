@@ -120,6 +120,13 @@ describe('referenceReadings', () => {
         'turn_taking.acceptable_speaker_rate': 0.3,
       }),
     ).toThrow(/no finite "turn_taking.required_speaker_rate" reading/u)
+    expect(() =>
+      referenceReadings('run', {
+        'turn_taking.required_speaker_rate': Number.POSITIVE_INFINITY,
+        'turn_taking.silence_appropriate_rate': 0,
+        'turn_taking.acceptable_speaker_rate': 0.3,
+      }),
+    ).toThrow(/no finite "turn_taking.required_speaker_rate" reading/u)
     for (const missing of [null, 1, '0.4', []]) {
       expect(() => referenceReadings('run', missing)).toThrow(/no metrics record/u)
     }

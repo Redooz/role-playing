@@ -1,14 +1,6 @@
 import type { ConversationMessage } from './arbiter-port.js'
 import { SessionDriverError } from './errors.js'
 
-/**
- * Bounded rolling conversation history for one session.
- *
- * All personas hear the same conversation, and assistant messages keep their
- * speaker so a routing context can be rebuilt without adding a transcript
- * field. The opening greeting is part of the session's identity and is never
- * trimmed; trimming starts after it.
- */
 export class ConversationHistory {
   readonly #messages: ConversationMessage[] = []
   readonly #maxMessages: number

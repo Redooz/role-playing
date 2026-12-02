@@ -6,21 +6,7 @@ import type {
   TextModelRequest,
 } from '@rp/session-core'
 
-/**
- * Plain-text streaming decorator (M2 D3b).
- *
- * Sits between a provider and the session driver, so the driver, transcript and
- * history only ever see speech with no Markdown and no emoji. A prompt asks for
- * plain text; this hook enforces it.
- *
- * The decorator preserves the provider's chunk lifecycle: text is emitted as
- * `done: false`, and the provider's final chunk becomes one empty `done: true`
- * chunk with its usage. It never fabricates text, and a provider that ends
- * without a final chunk is not repaired here.
- */
-
 export interface PlainTextModelOptions {
-  /** Called once per completed response with the filter's counts. */
   readonly onStats?: (stats: SpeechTextStats) => void
 }
 
@@ -28,7 +14,6 @@ type GenerationTextModel = TextModelPort & {
   readonly generation?: Readonly<Record<string, unknown>>
 }
 
-/** Wrap a model so every streamed chunk is filtered before the driver sees it. */
 export function createPlainTextModel(
   inner: TextModelPort,
   options: PlainTextModelOptions = {},
@@ -48,7 +33,6 @@ export function createPlainTextModel(
   }
 }
 
-/** The product factory: one place applies the plain-text policy. */
 export function createPersonaTextModel(
   inner: TextModelPort,
   options: PlainTextModelOptions = {},
@@ -86,7 +70,6 @@ async function* filterStream(
   options.onStats?.(filter.stats())
 }
 
-/** Expose a static generation profile for a wrapped model, when it has one. */
 export function personaModelGeneration(model: TextModelPort): Readonly<Record<string, unknown>> {
   return (model as GenerationTextModel).generation ?? {}
 }

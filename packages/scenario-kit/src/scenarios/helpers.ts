@@ -1,6 +1,5 @@
 import type { BaseLanguage } from '@rp/shared'
 
-/** Build the deterministic scripted user block for one locale variant. */
 export function scriptedUser(
   id: string,
   lang: BaseLanguage,

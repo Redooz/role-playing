@@ -35,7 +35,6 @@ function grantGranted(grantId: string, turnId: string, personaId: string): Sessi
   }
 }
 
-/** One greeting plus four learner turns, each followed by a decision turn. */
 function events(): SessionEvent[] {
   return [
     { type: 'session.started', payload: { sessionId: 's', clockMode: 'simulated', lang: 'en' } },

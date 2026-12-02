@@ -1,14 +1,6 @@
 import { baseLanguageOfLocale, canonicalizeLocale, localeMatchesLanguage } from '@rp/shared'
 import { z } from 'zod'
 
-/**
- * Persona specification (M2 D1).
- *
- * Identity is shared across locales. A locale variant changes the displayed
- * name, voice, copy, spelling, vocabulary and regional conventions; it never
- * creates a second persona. Selecting a locale with no variant is a hard error.
- */
-
 export const baseLanguageSchema = z.enum(['en', 'fr'])
 
 export const localeSchema = z.string().transform((value, ctx) => {
@@ -43,9 +35,7 @@ export const styleSchema = z.strictObject({
 export type PersonaStyle = z.infer<typeof styleSchema>
 
 export const greetingSchema = z.strictObject({
-  /** How the persona opens the conversation, in its own voice. */
   opensWith: z.string().min(1),
-  /** A fact the persona must disclose in its first turn. */
   requiredDisclosure: z.string().min(1).optional(),
 })
 
@@ -131,7 +121,6 @@ export const personaSpecSchema = z
 
 export type PersonaSpec = z.infer<typeof personaSpecSchema>
 
-/** Parse and validate a persona at load. */
 export function definePersona(input: unknown): PersonaSpec {
   return personaSpecSchema.parse(input)
 }

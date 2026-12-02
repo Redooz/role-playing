@@ -20,15 +20,6 @@ import {
 import { describe, expect, it } from 'vitest'
 import { INITIAL_ARBITER_STATE, parseTurnArbiterConfig, reduce } from './index.js'
 
-/**
- * The real reducer behind the real driver.
- *
- * This is the contract test for the structural `SessionArbiterPort`: the
- * composition root binds `reduce` with its frozen config, and the driver applies
- * only the effects the reducer emits. Ranking, all-decline, replacement and
- * interjection therefore run end to end without any live provider.
- */
-
 const config = parseTurnArbiterConfig()
 
 const personas: RoutingPersona[] = [
@@ -286,6 +277,84 @@ describe('turn arbiter behind the multi-persona driver', () => {
 
     expect(events.at(-2)?.type).toBe('turn.user_yielded')
     expect(events.at(-2)?.payload).toEqual({ reason: 'policy_timeout', cause: 'timeout' })
+  })
+
+  it('preserves a policy error cause reported at or after the window deadline', async () => {
+    const narrow = parseTurnArbiterConfig({ requestWindowMs: 10 })
+    const clock = new FakeClock(0)
+    const policy: PersonaTurnPolicy<RoutingContext> = {
+      decide(input) {
+        if (input.personaId === 'peer') return { kind: 'decline' }
+        clock.advance(50)
+        throw new Error('policy failed at deadline')
+      },
+    }
+    const { driver, harness } = open(
+      [
+        ['manager', scriptedModel(['never'])],
+        ['peer', scriptedModel(['peer'])],
+      ],
+      policy,
+      clock,
+      narrow,
+    )
+
+    await driver.send('Sam?')
+    const events = await finish(driver, harness)
+
+    expect(events.at(-2)?.type).toBe('turn.user_yielded')
+    expect(events.at(-2)?.payload).toEqual({ reason: 'policy_timeout', cause: 'error' })
+    expect(guardTurnEvents(events).ok).toBe(true)
+  })
+
+  it('grants an in-window requester when the other persona times out past the window deadline', async () => {
+    const narrow = parseTurnArbiterConfig({ requestWindowMs: 10 })
+    const clock = new FakeClock(0)
+    const peer = scriptedModel(['I can take this.'])
+    const policy: PersonaTurnPolicy<RoutingContext> = {
+      decide(input) {
+        if (input.personaId === 'peer') {
+          return {
+            kind: 'request',
+            request: {
+              turnId: input.turnId,
+              personaId: 'peer',
+              action: 'speak',
+              urgency: 0.5,
+              confidence: 0.9,
+              addressedByUser: true,
+              objectiveRelevance: 0.5,
+            },
+          }
+        }
+        return new Promise(() => undefined)
+      },
+    }
+    const { driver, harness } = open(
+      [
+        ['manager', scriptedModel(['never'])],
+        ['peer', peer],
+      ],
+      policy,
+      clock,
+      narrow,
+    )
+
+    const advance = setTimeout(() => clock.advance(100), 2)
+    await driver.send('Alex?')
+    clearTimeout(advance)
+    const events = await finish(driver, harness)
+
+    expect(grantedPersonas(events)).toEqual(['peer'])
+    const granted = events.find((event) => event.type === 'turn.granted')
+    expect(granted?.payload).toMatchObject({
+      grant: {
+        personaId: 'peer',
+        expiresAt: new Date(100 + narrow.grantTtlMs).toISOString(),
+      },
+    })
+    expect(peer.requests).toBe(1)
+    expect(guardTurnEvents(events).ok).toBe(true)
   })
 
   it('keeps the interject window open when the request window outlasts the hold', async () => {

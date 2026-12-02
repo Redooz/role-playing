@@ -4,29 +4,9 @@ import { createTextSessionDriver, type SessionDriver, type TextModelPort } from 
 import { SystemClock } from '@rp/shared'
 import { summarizeDurations, type PercentileSummary } from './percentiles.js'
 
-/**
- * Wall-clock text latency measurement (M1 D5).
- *
- * This is a benchmark, not engine code: `performance.now()` is the correct
- * clock here, while the session transcript keeps simulated time. The measured
- * quantities are:
- *
- * - **session start → first text chunk** — labelled a text proxy, never a
- *   time-to-first-word claim;
- * - **utterance committed → first chunk** (TTFT) and **→ committed** (total),
- *   per turn;
- * - **provider time** (request → first content) and **local overhead** (driver
- *   and event-loop time) where the adapter reports its boundary.
- *
- * No budget is frozen anywhere in this module. The report records measurements
- * and sample counts only.
- */
-
 export interface LatencyModel {
   readonly model: TextModelPort
-  /** Filled by the adapter's `onTiming`; one entry per model call. */
   readonly timings: GroqRequestTiming[]
-  /** Adapter errors captured by an instrumented factory, for failure diagnosis. */
   readonly errors?: unknown[]
 }
 
@@ -37,14 +17,8 @@ export interface MeasureSessionLatencyOptions {
   readonly sessions: number
   readonly turnsPerSession: number
   readonly prompt: (sessionIndex: number, turnIndex: number) => string
-  /** Wall clock, injectable for tests. */
   readonly now?: () => number
-  /** Abort a turn that stalls. Defaults to 60 seconds. */
   readonly turnTimeoutMs?: number
-  /**
-   * Minimum gap between model requests. The free Groq tier allows 8,000
-   * tokens/minute; un-paced turns trigger HTTP 429 and produce no sample.
-   */
   readonly throttleMs?: number
 }
 
@@ -274,7 +248,6 @@ export interface LatencySummary {
   readonly localOverheadMs: PercentileSummary | undefined
 }
 
-/** Summarize a measurement. Fails on an empty sample rather than inventing one. */
 export function summarizeLatency(measurement: LatencyMeasurement): LatencySummary {
   const sessionStarts = measurement.sessionStarts.map((sample) => sample.ms)
   const ttft = measurement.turns.map((turn) => turn.ttftMs)
@@ -330,11 +303,6 @@ async function sendWithTimeout(
   return { status: outcome === 'timeout' ? 'timeout' : 'ok', error }
 }
 
-/**
- * Resolve after `promise` settles (fulfils or rejects), or `false` when `ms`
- * passes first. A rejection counts as settled: teardown must not mask the
- * measurement.
- */
 async function settleWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<false>((resolve) => {

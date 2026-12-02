@@ -1,10 +1,3 @@
-/**
- * Runner error vocabulary.
- *
- * `HarnessConfigError` means the run cannot start because its configuration is
- * invalid; the eval-harness CLI maps it to exit code 2. It is never a failed
- * measurement, and never a "no".
- */
 import type { ManifestIssue } from './manifest.js'
 
 export class HarnessConfigError extends Error {
@@ -17,7 +10,6 @@ export class HarnessConfigError extends Error {
   }
 }
 
-/** Render an unknown thrown value without losing its message. */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }

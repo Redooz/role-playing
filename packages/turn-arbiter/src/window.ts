@@ -12,14 +12,6 @@ import type {
   ArbiterWindowState,
 } from './types.js'
 
-/**
- * The request window: a committed user utterance opens it, eligible personas
- * answer, and a complete window resolves into one grant or a learner yield.
- *
- * The comparator is the M3a post-turn ordering, so a live session and an
- * offline replay cannot disagree about who speaks next.
- */
-
 type NoWinner =
   | { readonly reason: 'all_declined' }
   | { readonly reason: 'policy_timeout'; readonly cause: PolicyFailureCause }
@@ -35,19 +27,11 @@ function isWindowComplete(turn: ActiveTurn): boolean {
   return turn.eligiblePersonaIds.every((personaId) => hasResponded(turn, personaId))
 }
 
-/**
- * Why a complete window produced no winner. A persona whose policy timed out
- * or errored never declined, so its silence must not be reported as a no.
- *
- * The turn keeps the worst reported cause: once any call errors, the log says
- * `error` even if another call also timed out.
- */
 function noWinner(turn: ActiveTurn): NoWinner {
   if (turn.failedBy.length === 0) return { reason: 'all_declined' }
   return { reason: 'policy_timeout', cause: turn.failureCause }
 }
 
-/** Resolve the window into one grant or a learner yield. */
 export function decide(
   state: ArbiterWindowState,
   nowMs: number,
@@ -109,7 +93,6 @@ export function onUserCommitted(
   return closeWindowIfComplete(window, turn, input.nowMs, config, opened)
 }
 
-/** A `speak` request from an eligible persona during the open window. */
 export function onRequest(
   state: ArbiterState,
   input: Extract<ArbiterInput, { kind: 'request' }>,
@@ -153,10 +136,6 @@ export function onDeclined(
   return closeWindowIfComplete(state, nextTurn, input.nowMs, config, effects)
 }
 
-/**
- * Record a failed policy call. It is not a decline: a complete window with a
- * failure yields `policy_timeout`, never `all_declined`.
- */
 export function onPolicyFailed(
   state: ArbiterState,
   input: Extract<ArbiterInput, { kind: 'policy_failed' }>,
@@ -166,7 +145,6 @@ export function onPolicyFailed(
 
   const turn = state.turn
   if (input.turnId !== turn.turnId) return unchanged(state)
-  if (input.nowMs >= turn.windowEndsAtMs) return unchanged(state)
   if (!turn.eligiblePersonaIds.includes(input.personaId)) return unchanged(state)
   if (hasResponded(turn, input.personaId)) return unchanged(state)
 

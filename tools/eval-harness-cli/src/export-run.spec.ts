@@ -232,12 +232,6 @@ describe('Langfuse export in the eval CLI', () => {
   })
 })
 
-/**
- * Direct `exportRun` tests: an injected `EvaluationRun` and grades artifact let
- * each branch of the export step be exercised without a second model run, with
- * the observer always replaced by an injected factory (no socket is opened).
- */
-
 const OBSERVER_ENV: NodeJS.ProcessEnv = {
   LANGFUSE_ENABLED: 'true',
   LANGFUSE_BASE_URL: 'http://127.0.0.1:3000',

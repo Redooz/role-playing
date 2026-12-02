@@ -17,28 +17,11 @@ import type {
 } from './canned-provider.js'
 import { ReplayAbortedError } from './canned-provider.js'
 
-/**
- * Deterministic task replay (M0 D3, gate G1).
- *
- * This is a **replay**, not arbitration behaviour. It replays one task by
- * emitting the §2.1 events a session would emit around a persona reply. It
- * makes no routing decisions, has no personas and no turn-taking policy: every
- * persona turn in the task is replayed through the injected provider port.
- *
- * Time comes only from the injected `Clock`; a `FakeClock` advances by fixed
- * delays so the same task always produces the same `tSim` values. Wall-clock
- * time is passed in explicitly and is removed by the normalized JSONL writer,
- * which is what makes two runs byte-identical (G1).
- */
-
-/** The only provider surface the M0 replay exercises. */
 export const REPLAY_PERSONA_PROVIDER = 'persona'
 export const REPLAY_PERSONA_MODEL = 'canned/persona-v1'
 
-/** Simulated lifetime of a replayed grant. Events in a replay finish well inside it. */
 export const REPLAY_GRANT_TTL_MS = 60_000
 
-/** Fixed simulated delays. They never read the wall clock. */
 const INITIAL_DELAY_MS = 10
 const TURN_GAP_MS = 250
 const RESPONSE_START_MS = 40
@@ -46,35 +29,26 @@ const CHUNK_DELAY_MS = 20
 const COMMIT_DELAY_MS = 30
 const SESSION_END_MS = 200
 
-/** How many whitespace-delimited words go into one streamed chunk. */
 const WORDS_PER_CHUNK = 3
 
 export interface ReplayOptions {
   readonly runId: string
-  /** Unique identity of this execution; `runId` only names the suite. */
   readonly executionId: string
   readonly task: TaskEntry
   readonly clock: Clock
   readonly provider: CompletionProvider
-  /** Wall-clock source used only for `tWall`; normalized away before comparison. */
   readonly wallNow: () => number
-  /** Persona id used in the replayed grant. Defaults to `persona-1`. */
   readonly personaId?: string
-  /** Override the simulated grant lifetime (tests). */
   readonly grantTtlMs?: number
-  /** Cancels a replay that exceeded the trial budget. */
   readonly signal?: AbortSignal
 }
 
 export interface ReplayResult {
   readonly records: readonly TranscriptRecord[]
-  /** Canonical, normalized JSONL used for byte-for-byte comparison. */
   readonly jsonl: string
-  /** Number of provider calls the replay made. */
   readonly providerRequests: number
 }
 
-/** A replay invariant was violated (for example a grant expired mid-response). */
 export class ReplayError extends Error {
   constructor(message: string) {
     super(message)
@@ -86,11 +60,6 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted === true) throw new ReplayAbortedError()
 }
 
-/**
- * Build the provider request for one persona turn. The same function is used to
- * pre-compute canned entries, so a recorded response is found by payload hash
- * without any positional shortcut.
- */
 export function buildPersonaRequest(task: TaskEntry, turnIndex: number): CompletionRequest {
   const turn = task.content.turns[turnIndex]
   if (turn === undefined || turn.role !== 'persona') {
@@ -114,7 +83,6 @@ export function buildPersonaRequest(task: TaskEntry, turnIndex: number): Complet
   }
 }
 
-/** Recorded output for every persona turn in a task, keyed by payload hash. */
 export function buildCannedEntriesForTask(task: TaskEntry): CannedEntry[] {
   const entries: CannedEntry[] = []
 
@@ -129,15 +97,6 @@ export function buildCannedEntriesForTask(task: TaskEntry): CannedEntry[] {
   return entries
 }
 
-/**
- * Replay one task into an append-only transcript.
- *
- * Event order per persona turn:
- * `turn.granted → persona.response.started → persona.response.chunk* →
- * persona.response.committed`. User turns emit `user.utterance.committed`; the
- * transcript ends with `session.completed`. This is the same vocabulary the
- * driver emits; empty chunks are skipped and do not advance the sequence.
- */
 export async function replayTask(options: ReplayOptions): Promise<ReplayResult> {
   const { runId, executionId, task, clock, provider, wallNow, signal } = options
   const personaId = options.personaId ?? 'persona-1'
@@ -253,11 +212,6 @@ function readChunkText(chunk: CompletionChunk, providerLabel: string): string {
   return chunk.text
 }
 
-/**
- * Split text into deterministic word-group chunks that concatenate back to the
- * exact original string. Multi-byte text is preserved because the split is on
- * whitespace, not byte length.
- */
 export function chunkText(text: string, wordsPerChunk = WORDS_PER_CHUNK): string[] {
   if (wordsPerChunk < 1) throw new RangeError(`wordsPerChunk must be at least 1: ${wordsPerChunk}`)
 

@@ -15,14 +15,6 @@ import {
 } from '@rp/eval-harness'
 import type { CliIo } from './cli-main.js'
 
-/**
- * Langfuse export step (M0.1 D5).
- *
- * Runs *after* `result.json`, the transcripts and `grades.jsonl` are written.
- * It always writes `langfuse.json`; an export failure never changes the eval
- * verdict and never deletes evidence.
- */
-
 export interface ExportRunOptions {
   readonly execution: EvaluationRun
   readonly grades: GradesArtifact
@@ -30,18 +22,12 @@ export interface ExportRunOptions {
   readonly repoRoot: string
   readonly io: CliIo
   readonly env: NodeJS.ProcessEnv
-  /** Injected by tests instead of loading the Langfuse adapter. */
   readonly observerFactory?: ObserverFactory
   readonly noExport: boolean
   readonly requireExport: boolean
-  /**
-   * Include automated scores. A blind labelling export sets this to `false`.
-   * Defaults to `true` for the normal review path.
-   */
   readonly includeScores?: boolean
 }
 
-/** Export one execution and return the artifact that was written. */
 export async function exportRun(options: ExportRunOptions): Promise<LangfuseArtifact> {
   const { execution, grades, runDir, env, io } = options
   const enabled = options.requireExport || (isEnabled(env) && !options.noExport)

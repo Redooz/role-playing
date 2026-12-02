@@ -28,24 +28,14 @@ export interface AssembleRoutingDecisionInput {
   readonly judgmentSource: RoutingJudgmentSource
   readonly policyVersion: string
   readonly judgments?: Readonly<Record<string, RoutingJudgments>>
-  /** Rubric v2 move judgments; used instead of `judgments` for a Jev arm. */
   readonly moveJudgments?: RoutingMoveJudgmentsRecord
   readonly requests: readonly TurnRequest[]
   readonly declines: readonly RoutingDecline[]
   readonly unsettledPersonas: readonly string[]
-  /** Speaker chosen by the judgment arm; absent for a user yield. */
   readonly selectedPersonaId?: string
   readonly fallback: RoutingFallback
 }
 
-/**
- * Assemble the persisted routing decision from a policy's derived outcome.
- *
- * This function contains no deadline logic. It only makes the decision shape
- * consistent: model/fallback provenance, the selected request, declines and
- * unsettled personas. A timeout or unsettled yield keeps its declared fallback
- * cause; a normal all-decline keeps `all_declined`.
- */
 export function assembleRoutingDecision(input: AssembleRoutingDecisionInput): RoutingDecision {
   const unsettled = new Set(input.unsettledPersonas)
   const requests = input.requests.filter((request) => !unsettled.has(request.personaId))

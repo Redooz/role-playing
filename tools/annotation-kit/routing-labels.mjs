@@ -1,10 +1,3 @@
-/**
- * Pure routing-label helpers for the annotation kit (M3a D3).
- *
- * These functions never call a model and never read eval scores. They validate
- * one annotator's acceptable-outcome label and compare two independent passes.
- */
-
 const LANGS = new Set(['en', 'fr'])
 
 export function parseRoutingLabel(raw) {
@@ -51,7 +44,6 @@ export function parseRoutingLabel(raw) {
   }
 }
 
-/** Stable set signature; `yield` is part of the accepted outcome set. */
 export function outcomeSignature(label) {
   const parts = [...label.acceptablePersonaIds].sort()
   if (label.allowUserYield) parts.push('yield')
@@ -62,22 +54,13 @@ export function labelsAgree(left, right) {
   return outcomeSignature(left) === outcomeSignature(right)
 }
 
-/** The three label classes, in report order. */
 export const ROUTING_CLASSES = ['speak', 'silence', 'mixed']
 
-/** Classify one label by who is allowed to speak. */
 export function routingLabelClass(label) {
   if (label.acceptablePersonaIds.length === 0) return 'silence'
   return label.allowUserYield ? 'mixed' : 'speak'
 }
 
-/**
- * Compare two independent passes.
- *
- * Pass `{ classByCase }` (a `Map` or plain object from an operator manifest) to
- * add per-class agreement and the two directional disagreement counts. Without
- * it the summary is exactly the per-language shape older callers expect.
- */
 function classLookup(options) {
   const value = options.classByCase
   if (value === undefined) return undefined
@@ -88,14 +71,12 @@ function emptyCounts() {
   return { n: 0, exact: 0, exactRate: 0 }
 }
 
-/** Add one pair to a counter. The caller only passes counted pairs, so n >= 1. */
 function addCount(counts, agree) {
   counts.n += 1
   if (agree) counts.exact += 1
   counts.exactRate = counts.exact / counts.n
 }
 
-/** The directional name of a silence/speaker disagreement, if it is one. */
 function directionOf(leftClass, rightClass) {
   if (leftClass === 'silence' && rightClass === 'speak') return 'aSilenceBSpoke'
   if (leftClass === 'speak' && rightClass === 'silence') return 'aSpokeBSilence'
@@ -168,7 +149,6 @@ export function summarizeRoutingAgreement(leftLabels, rightLabels, options = {})
   return { ...summary, byClass, byClassAndLang, directions, unmatched }
 }
 
-/** Return every language below the pre-registered exact-agreement bar. */
 export function agreementFailures(summary, minimum) {
   const failures = []
   for (const [lang, entry] of Object.entries(summary.byLang)) {
@@ -180,7 +160,6 @@ export function agreementFailures(summary, minimum) {
   return failures
 }
 
-/** Return every class below the pre-registered exact-agreement bar. */
 export function agreementFailuresByClass(summary, minimum) {
   const failures = []
   if (summary.byClass === undefined) return failures
@@ -193,7 +172,6 @@ export function agreementFailuresByClass(summary, minimum) {
   return failures
 }
 
-/** Return every language × class cell below the pre-registered bar. */
 export function agreementFailuresByClassAndLanguage(summary, minimum) {
   const failures = []
   if (summary.byClassAndLang === undefined) return failures
@@ -208,7 +186,6 @@ export function agreementFailuresByClassAndLanguage(summary, minimum) {
   return failures
 }
 
-/** Strip operator-only metadata before an annotator sees a case. */
 export function annotatorCase(task, caseId) {
   if (task === null || typeof task !== 'object' || task.mode !== 'routing') {
     throw new Error('only a routing task can become an annotator case')

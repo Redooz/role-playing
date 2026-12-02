@@ -8,12 +8,6 @@ import { CliUsageError } from './cli-errors.js'
 import type { CliIo } from './cli-contract.js'
 import { compareCommand } from './compare-command.js'
 
-/**
- * `compare` is the M0 regression gate at the terminal: it prints every axis
- * separately, refuses a baseline that was never accepted, and turns a
- * non-accepted candidate into exit 1 without pretending to compare it.
- */
-
 const here = dirname(fileURLToPath(import.meta.url))
 const baselinePath = resolve(here, '..', '..', '..', 'evals/baselines/m0-canned-replay.json')
 
@@ -41,11 +35,6 @@ async function acceptedResult(): Promise<RunResult> {
   return JSON.parse(await readFile(baselinePath, 'utf8')) as RunResult
 }
 
-/**
- * Recompute the verdict and manifest hash after a fixture edit. The artifact
- * schema re-derives both, so an edited run is only loadable when the embedded
- * verdict still follows from the embedded manifest and metrics.
- */
 function restate(result: RunResult): RunResult {
   result.verdict = computeVerdict({
     manifest: result.manifest,
@@ -62,7 +51,6 @@ function restate(result: RunResult): RunResult {
   return result
 }
 
-/** Write a result artifact as `<dir>/result.json` and return the directory. */
 async function writeRunDir(root: string, name: string, result: RunResult): Promise<string> {
   const runDir = join(root, name)
   await mkdir(runDir, { recursive: true })

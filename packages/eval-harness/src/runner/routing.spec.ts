@@ -220,7 +220,6 @@ function personaObservation(
   }
 }
 
-/** Freeze the monotonic clock so latency assertions are exact, not wall-clock flaky. */
 function freezeClock(at = 1_000): void {
   vi.spyOn(performance, 'now').mockReturnValue(at)
 }

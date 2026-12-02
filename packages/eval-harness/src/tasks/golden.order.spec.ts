@@ -6,15 +6,6 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { loadGoldenEntries } from './golden.js'
 
-/**
- * Ordering contract for `collectJsonFiles`.
- *
- * POSIX does not promise a `readdir` order. This file mocks `readdir` so every
- * directory is returned in reverse lexical order, which is the only way to show
- * that `loadGoldenEntries` sorts children itself instead of inheriting whatever
- * the filesystem hands back. `readFile` and the rest of `node:fs/promises` stay
- * real; the mock lives in its own spec file so it cannot affect `golden.spec.ts`.
- */
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>()
 
@@ -59,7 +50,6 @@ function goldenJson(id: string, taskId: string, lang = 'en'): string {
   })
 }
 
-/** Writes the files in reverse lexical creation order to prove creation order is irrelevant. */
 async function makeGoldenTree(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'rp-golden-order-'))
   const directory = join(root, 'evals/golden/en/v1')

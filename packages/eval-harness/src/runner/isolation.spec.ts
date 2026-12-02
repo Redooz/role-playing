@@ -36,7 +36,6 @@ interface TrackedProvider {
   readonly state: ProviderState
 }
 
-/** A provider that holds a real timer, so teardown is observable. */
 function trackedProvider(id: number, onComplete?: () => void): TrackedProvider {
   const state: ProviderState = { requests: 0, disposeCalls: 0, disposed: false }
   const timer = setInterval(() => undefined, 1_000)
@@ -60,7 +59,6 @@ function trackedProvider(id: number, onComplete?: () => void): TrackedProvider {
   }
 }
 
-/** A provider whose stream never yields, so only the trial timeout can end it. */
 function hangingProvider(id: number): TrackedProvider {
   const state: ProviderState = { requests: 0, disposeCalls: 0, disposed: false }
   const timer = setInterval(() => undefined, 1_000)

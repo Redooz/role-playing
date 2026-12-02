@@ -5,28 +5,11 @@ import { taskEntrySchema, type TaskEntry, type Lang } from '../tasks/schema.js'
 import { errorMessage, HarnessConfigError } from './errors.js'
 import type { TaskSelection } from './manifest.js'
 
-/**
- * Task loading for the evaluation harness.
- *
- * Reads and validates the task files the manifest selects, enforces the
- * per-language and per-locale coverage rules, and orders the result
- * deterministically. A malformed or missing task is a configuration error, not
- * a failed measurement.
- */
-
 export interface LoadedTask {
   readonly task: TaskEntry
-  /** Path relative to the repository root, using `/` separators. */
   readonly relativePath: string
 }
 
-/**
- * Load and validate the tasks selected by the manifest.
- *
- * Every file is parsed against `taskEntrySchema`; a malformed task is a
- * configuration error, not a failed measurement. Each requested language must
- * contribute at least one task (§4.4: passing EN does not count for FR).
- */
 export async function loadSelectedTasks(
   repoRoot: string,
   selection: TaskSelection,

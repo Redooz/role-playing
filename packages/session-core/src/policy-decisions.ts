@@ -5,14 +5,6 @@ import type {
 } from './arbiter-port.js'
 import type { TurnRequest } from './events.js'
 
-/**
- * Policy adaptation for one multi-persona turn.
- *
- * A policy answers; the arbiter decides. A timeout or an error is a failed
- * policy call, never a decline, and a decision that names the wrong turn,
- * persona or action is malformed rather than silently accepted.
- */
-
 export type PolicyOutcome =
   | { readonly kind: 'decision'; readonly decision: PersonaPolicyDecision }
   | { readonly kind: 'timeout' }
@@ -43,7 +35,6 @@ export async function decideWithin<Context>(
   }
 }
 
-/** The request for a `speak` decision, or `undefined` when it is malformed. */
 export function speakRequestFor(
   turnId: string,
   personaId: string,
@@ -55,7 +46,6 @@ export function speakRequestFor(
   return request.action === 'speak' ? request : undefined
 }
 
-/** The request for an `interject` decision, or `undefined` when it is malformed. */
 export function interjectRequestFor(
   turnId: string,
   personaId: string,

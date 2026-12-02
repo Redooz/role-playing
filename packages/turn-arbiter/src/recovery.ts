@@ -11,16 +11,6 @@ import type {
   ArbiterState,
 } from './types.js'
 
-/**
- * Recovery from a grant holder that failed before producing usable output.
- *
- * One bounded replacement: the best persona that already asked to speak, never
- * the failed one, never someone who declined or failed, and never after the
- * holder streamed text. An unreplaceable failure yields `replacement_failed`;
- * repeated failures close the session cleanly instead of spinning through
- * grants.
- */
-
 export function onGenerationFailed(
   state: ArbiterGrantState,
   nowMs: number,

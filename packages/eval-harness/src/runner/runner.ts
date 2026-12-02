@@ -61,43 +61,17 @@ import { loadSelectedTasks, type LoadedTask } from './task-loader.js'
 export { HarnessConfigError } from './errors.js'
 export { loadSelectedTasks, type LoadedTask } from './task-loader.js'
 
-/**
- * Simulated-time evaluation harness (M0 D3).
- *
- * Executes the manifest's rounds over the selected tasks, using a fresh
- * `FakeClock` per task so simulated time always starts at zero. The harness
- * computes invariants itself, asks an injected grader for per-axis metrics and
- * then asks the pure verdict function for the decision. It never infers a
- * verdict from feature code and never turns a failed trial into a zero.
- *
- * File writing is deliberately left to the CLI: `executeRun` returns the result
- * artifact and the normalized transcripts in memory.
- */
-
-/** Cleanup may not take longer than this; a stuck dispose fails the trial. */
 const DISPOSE_TIMEOUT_MS = 5_000
 
 export interface ExecuteRunOptions {
-  /** Repository root: the directory containing `evals/`. */
   readonly repoRoot: string
-  /** Raw manifest (validated here) or an already-parsed manifest. */
   readonly manifest: unknown
-  /** Grading port. Defaults to the deterministic invariant grader. */
   readonly grader?: Grader
-  /**
-   * Builds a fresh provider for every trial. Defaults to the manifest's
-   * provider mode. Tests inject a factory to prove no instance is shared.
-   */
   readonly providerFactory?: ProviderFactory
-  /** Optional factory building async Director wiring for single-persona sessions. */
   readonly directorFactory?: (task: TaskEntry) => SessionDirectorWiring | undefined
-  /** Optional per-trial provider factory for simulated learner tasks. */
   readonly simulatedUserProviderFactory?: ProviderFactory
-  /** Wall clock used only for run metadata and `tWall`. */
   readonly wallClock?: () => number
-  /** Code SHA to stamp into the result, when the caller can resolve one. */
   readonly codeSha?: string
-  /** Per-trial wall-clock budget. Defaults to 30 seconds. */
   readonly trialTimeoutMs?: number
 }
 
@@ -108,22 +82,17 @@ export interface TrialTranscriptFile {
   readonly relativePath: string
   readonly jsonl: string
   readonly sha256: string
-  /** The same records the JSONL encodes, kept in memory for observability. */
   readonly records: readonly TranscriptRecord[]
 }
 
 export interface EvaluationRun {
   readonly result: RunResult
   readonly transcripts: readonly TrialTranscriptFile[]
-  /** Loaded tasks, so exporters can attach task metadata without re-reading disk. */
   readonly tasks: readonly LoadedTask[]
-  /** Raw semantic judgments from the injected grader, when it produced any. */
   readonly gradeDetails: readonly SemanticGrade[]
-  /** Per-trial V1 code diagnostics keyed by `round:lang:taskId`, when recorded. */
   readonly v1DiagnosticsByTrial?: Readonly<Record<string, TrialV1Diagnostics>>
 }
 
-/** Execute every registered round and build the result artifact. */
 export async function executeRun(options: ExecuteRunOptions): Promise<EvaluationRun> {
   const manifest = parseManifest(options.manifest)
   const grader = options.grader ?? createDeterministicInvariantGrader()

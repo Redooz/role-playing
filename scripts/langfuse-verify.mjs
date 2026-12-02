@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Verify exported Langfuse experiments against their run artifacts (M0.1 P3).
- *
- * Usage:
- *   node --env-file-if-exists=.env scripts/langfuse-verify.mjs [run-dir ...]
- *
- * Defaults to `evals/results/m0-canned-replay`. Reads each run's `langfuse.json`
- * and queries the self-hosted Langfuse public API. With two run directories it
- * also checks that both experiments expose the same item ids, which is what
- * makes side-by-side comparison work.
- *
- * Read-only: it never writes to Langfuse and never prints credentials.
- */
 
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'

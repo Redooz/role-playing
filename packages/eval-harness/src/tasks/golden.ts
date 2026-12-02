@@ -3,13 +3,6 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { goldenEntrySchema, type GoldenEntry, type Lang } from './schema.js'
 
-/**
- * Load golden reference entries for one dataset version (M0.1 helper).
- *
- * The layout is `evals/golden/<lang>/<version>/**\/*.json`. Missing directories
- * are empty, not errors: golden labels are optional and M0 only has a few.
- * Results are sorted so an export plan is deterministic.
- */
 export async function loadGoldenEntries(
   repoRoot: string,
   options: { readonly version: string; readonly languages: readonly Lang[] },
@@ -32,7 +25,6 @@ export async function loadGoldenEntries(
   })
 }
 
-/** `lang:taskId` → golden entry, for the tasks that have one. */
 export function goldenIndexByTask(entries: readonly GoldenEntry[]): Map<string, GoldenEntry> {
   const index = new Map<string, GoldenEntry>()
   for (const entry of entries) {

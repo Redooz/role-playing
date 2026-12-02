@@ -7,25 +7,6 @@ import { onResponseEnded } from './recovery.js'
 import type { ArbiterCounters, ArbiterInput, ArbiterResult, ArbiterState } from './types.js'
 import { decide, onDeclined, onPolicyFailed, onRequest, onUserCommitted } from './window.js'
 
-/**
- * Pure reducer for the M3b grant lifecycle.
- *
- * D1 covers the normal turn: a bounded request window, one request per eligible
- * persona, ranking with the M3a comparator, one grant, expiry and close. D2
- * adds partial sequencing, the bounded interject opportunity, atomic
- * revoke-then-grant, the recovery matrix and the streak cap.
- *
- * Invalid and late inputs are dropped, not thrown: the reducer must stay total
- * so a fuzz run and a misbehaving transport cannot crash a live session.
- * `parseArbiterInput` validates every field at the boundary; a handler only
- * ever sees a well-typed input.
- *
- * Transitions live next to the state they own: `window.ts` collects requests,
- * `grant.ts` issues grants and carries partials, `interject.ts` resolves the
- * opportunity, and `recovery.ts` handles a failed holder. This module keeps the
- * session-level transitions and the dispatch table.
- */
-
 export const INITIAL_COUNTERS: ArbiterCounters = Object.freeze({
   grantsIssued: 0,
   agentOnlyTurns: 0,
@@ -63,11 +44,6 @@ function onTick(
   return unchanged(state)
 }
 
-/**
- * The learner spoke over the session. Barge-in always wins and needs no model
- * call: the active grant is revoked with `user_barge_in`, and an open request
- * window is discarded because the next utterance supersedes it.
- */
 function onUserBargeIn(state: ArbiterState): ArbiterResult {
   if (state.phase === 'grant_active') {
     return {

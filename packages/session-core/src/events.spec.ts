@@ -25,10 +25,6 @@ const TURN_ID = 'turn-1'
 const PERSONA_ID = 'persona-1'
 const EXPIRES_AT = '2026-01-01T00:00:00.000Z'
 
-/**
- * One good and one bad payload per §2.1 event. `satisfies` makes the test fail
- * to compile if an event is added without coverage.
- */
 const payloadCases = {
   'session.started': {
     good: { sessionId: 'session-1', clockMode: 'simulated', lang: 'en', taskId: 'task-1' },

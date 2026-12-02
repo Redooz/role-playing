@@ -14,15 +14,6 @@ import { TrialTimeoutError } from './trial.js'
 import { appendV1Invariants } from './v1-invariants.js'
 import type { TaskEntry } from '../tasks/schema.js'
 
-/**
- * Result assembly for the evaluation harness.
- *
- * Turns raw trial records into the artifact's per-axis metric readings,
- * invariants, round summary and pass^k outcomes. It never infers a verdict:
- * `computeVerdict` stays the only decision point, and a failed trial is never
- * turned into a zero.
- */
-
 export async function score(
   manifest: RunManifest,
   grader: Grader,
@@ -146,13 +137,6 @@ export function summarize(
   }
 }
 
-/**
- * Reduce each trial to the binary outcome `pass^k` needs.
- *
- * A completed trial passes when every semantic axis it was judged on clears the
- * pre-registered line. A trial with no semantic details (a replay suite) uses
- * the harness outcome alone.
- */
 export function passTrials(
   trials: readonly TrialRecord[],
   details: readonly SemanticGrade[],
@@ -177,11 +161,6 @@ export function passTrials(
   })
 }
 
-/**
- * Compute per-axis `pass^1` and `pass^k` across trials that received semantic
- * grades, keyed alphabetically by metric name. Returns `undefined` when no
- * semantic grade details were emitted.
- */
 export function computeAxisPassMetrics(
   trials: readonly TrialRecord[],
   details: readonly SemanticGrade[],

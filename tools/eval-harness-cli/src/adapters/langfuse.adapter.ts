@@ -19,21 +19,6 @@ import type {
   ObserverConfig,
 } from '@rp/eval-harness'
 
-/**
- * Langfuse adapter (M0.1 D4).
- *
- * The harness hands over a pure plan; this module is the only place that knows
- * about Langfuse and OpenTelemetry. It is imported dynamically by the CLI, so an
- * offline run never loads these packages.
- *
- * Mapping:
- * - one trace per trial, root span `trial`;
- * - a span per user/persona turn, a generation per provider call;
- * - grant/revocation/cancellation events as event observations;
- * - one score per grade on the root observation.
- */
-
-/** Copies experiment/item baggage onto every span (Langfuse needs it on children). */
 class BaggageSpanProcessor implements SpanProcessor {
   onStart(span: Span, parentContext: Context): void {
     const baggage = propagation.getBaggage(parentContext)
@@ -225,7 +210,6 @@ class LangfuseObserver implements EvaluationObserver {
   }
 }
 
-/** Build the Langfuse observer and start the OpenTelemetry SDK. */
 export async function createLangfuseObserver(config: ObserverConfig): Promise<EvaluationObserver> {
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ 'service.name': 'role-playing-evals' }),

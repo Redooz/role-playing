@@ -12,20 +12,8 @@ import type {
   ArbiterState,
 } from './types.js'
 
-/**
- * Grant issuance and the streamed fragments of the active grant.
- *
- * `grantTo` is the only place a grant is created, so a normal grant, a
- * replacement and an interjection cannot disagree about expiry or the bounded
- * interject opportunity. The caller owns the revoke effects of whatever grant
- * came before, which keeps the transition atomic: a boundary never sees two
- * grants.
- */
-
 interface GrantOptions {
-  /** A replacement or interjection speaks without a new user utterance. */
   readonly agentOnly: boolean
-  /** Replacements already consumed by this grant. */
   readonly replacementAttempts: number
 }
 

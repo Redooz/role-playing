@@ -8,24 +8,7 @@ import {
 } from './verdict.js'
 import type { RunResult } from './results.js'
 
-/**
- * Baseline vs candidate comparison (M0 D6, Architecture Plan v5 §4.1.7).
- *
- * Reports one delta per registered axis and one pass/fail/inconclusive verdict
- * per guardrail. There is no composite score: a win on the target can never hide
- * a guardrail regression.
- *
- * A comparison is only valid when the eval definition did not move (§4.1.2):
- * purpose, task selection, target, guardrails, limits, transcript checks, seeds,
- * provider, grader, grader model, rubric and transcript schema must match the
- * baseline. Otherwise the result is marked incompatible and can never pass.
- *
- * The candidate must also be a valid accepted result. A failed transcript check,
- * a failed model call, or an unconcluded run can never compare as passing.
- */
-
 export interface ComparisonResult {
-  /** True only when the definition is compatible and every axis passes. */
   readonly ok: boolean
   readonly compatible: boolean
   readonly target: AxisVerdict
@@ -169,11 +152,6 @@ export function compareRunResults(baseline: RunResult, candidate: RunResult): Co
   return { ok, compatible, target, guardrails, reasons }
 }
 
-/**
- * A candidate is only comparable when it is itself a valid accepted result.
- * Otherwise a failed transcript check, a failed model call, or an unconcluded
- * run could still compare as passing.
- */
 function auditCandidate(candidate: RunResult): string[] {
   const problems: string[] = []
 

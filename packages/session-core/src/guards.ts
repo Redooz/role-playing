@@ -1,20 +1,5 @@
 import type { SessionEvent, TurnGrant } from './events.js'
 
-/**
- * Runtime guards for the §3.2 hard rules.
- *
- * Guards never throw for an expected violation: they return structured
- * {@link Violation}s so the eval runner can record every problem in one pass and
- * the engine can decide what to do. Callers that want fail-fast behaviour pass
- * `{ strict: true }` to {@link guardTurnEvents} / {@link enforceGuardResult},
- * which is the only path that throws.
- *
- * The ledger is a pure fold over a *complete* event stream starting at session
- * start. Feeding it a partial stream (for example a transcript that begins mid-turn)
- * will report the first grant-less response as stale.
- */
-
-/** Stable machine-readable guard codes. New codes are additive. */
 export type GuardCode =
   | 'grant_conflict'
   | 'grant_reissued'
@@ -36,17 +21,9 @@ export interface GuardResult {
 }
 
 export interface GuardOptions {
-  /** When true, {@link enforceGuardResult} throws instead of returning. */
   readonly strict?: boolean
 }
 
-/**
- * Grant state derived from the events seen so far.
- *
- * `lastSequenceByStream` is keyed by `${grantId}:${eventType}` so the partial
- * utterance stream and the response chunk stream are monotonic independently —
- * both are sequence-numbered in §3.2/§3.4 but they are not the same stream.
- */
 export interface GrantLedger {
   readonly currentGrant: TurnGrant | undefined
   readonly grantedGrantIds: readonly string[]
@@ -58,7 +35,6 @@ export interface TurnGuardReport extends GuardResult {
   readonly ledger: GrantLedger
 }
 
-/** A fresh ledger: no grants issued, none revoked, no sequences observed. */
 export function createGrantLedger(): GrantLedger {
   return {
     currentGrant: undefined,
@@ -68,7 +44,6 @@ export function createGrantLedger(): GrantLedger {
   }
 }
 
-/** Thrown only when a caller explicitly requests strict guard mode. */
 export class GuardViolationError extends Error {
   readonly violations: readonly Violation[]
 
@@ -79,10 +54,6 @@ export class GuardViolationError extends Error {
   }
 }
 
-/**
- * Return `result` unchanged, or throw {@link GuardViolationError} when the
- * caller asked for strict mode and the result is not ok.
- */
 export function enforceGuardResult<T extends GuardResult>(
   result: T,
   options: GuardOptions = {},
@@ -93,21 +64,6 @@ export function enforceGuardResult<T extends GuardResult>(
   return result
 }
 
-/**
- * Feed one event through the §3.2 hard rules.
- *
- * Detects:
- * - `grant_conflict` / `grant_reissued` — at most one current grant, ids are not reused.
- * - `response_missing_grant_id` / `response_unknown_grant` / `response_stale_grant`
- *   — response output is only accepted under the current, unrevoked grant.
- * - `revocation_unknown_grant` — revoking a grant that was never issued. A
- *   repeated revocation of a known grant is an idempotent no-op (§3.2 rule 3).
- * - `stale_sequence` — partial/chunk sequence numbers must strictly increase per grant.
- *
- * Closing events (`persona.response.committed`, `persona.response.cancelled`,
- * `turn.revoked`, `turn.user_yielded`, `session.completed`) release the current
- * grant, so the next `turn.granted` is not a conflict.
- */
 export function observeTurnEvent(
   ledger: GrantLedger,
   event: SessionEvent,
@@ -249,10 +205,6 @@ export function observeTurnEvent(
   }
 }
 
-/**
- * Fold a complete event sequence through {@link observeTurnEvent} and collect
- * every violation (never just the first).
- */
 export function guardTurnEvents(
   events: readonly SessionEvent[],
   options: GuardOptions = {},
@@ -269,12 +221,6 @@ export function guardTurnEvents(
   return enforceGuardResult({ ok: violations.length === 0, violations, ledger }, options)
 }
 
-/**
- * Transcript-record sequence guard: `seq` must strictly increase, so replay order is
- * unambiguous and a duplicated or reordered record is visible rather than
- * silently sorted. Accepts any object with a `seq` so it can run before schema
- * parsing in tooling.
- */
 export function checkTranscriptSequence(records: readonly { readonly seq: number }[]): GuardResult {
   const violations: Violation[] = []
 

@@ -11,26 +11,6 @@ import {
   type TargetRegistration,
 } from './manifest.js'
 
-/**
- * Verdict computation (M0 D3, Architecture Plan v5 §4.1/§4.5).
- *
- * This function is pure: it reads the pre-registered manifest and the measured
- * axis values, and nothing from the feature under test. Rules:
- *
- * - target improved by at least the registered minimum detectable effect, every
- *   guardrail non-regressed and every invariant holding → `accepted`;
- * - a hard invariant fails, a guardrail regresses, or the target regresses →
- *   `rejected`;
- * - the registered round or failure limit is exceeded, the target improves
- *   by less than the minimum detectable effect, or an axis was not measured →
- *   `inconclusive`;
- * - a provider/API call failed → `infrastructure_inconclusive`. A failed call is
- *   never converted to "no", zero, or a pass (§4.3).
- *
- * There is deliberately no composite score: every axis carries its own status
- * and reason (§4.1.7).
- */
-
 const EPSILON = 1e-12
 
 export const VERDICT_STATUSES = [
@@ -56,11 +36,8 @@ export const axisVerdictSchema = z.strictObject({
   direction: metricDirectionSchema,
   baseline: z.number().finite().optional(),
   value: z.number().finite().optional(),
-  /** Candidate minus baseline. Reported as measured, never direction-adjusted. */
   delta: z.number().finite().optional(),
-  /** Direction-adjusted change: positive always means "better". */
   improvement: z.number().finite().optional(),
-  /** Minimum detectable effect (target) or tolerance (guardrail). */
   required: z.number().finite(),
   status: axisStatusSchema,
   reason: z.string().min(1),
@@ -80,27 +57,20 @@ export const runVerdictSchema = z.strictObject({
 export type RunVerdict = z.infer<typeof runVerdictSchema>
 
 export interface RoundCounts {
-  /** Rounds pre-registered in the manifest. */
   readonly requested: number
-  /** Rounds actually attempted. */
   readonly attempts: number
-  /** Rounds that produced a valid, scorable transcript for every task. */
   readonly completed: number
 }
 
 export interface VerdictInput {
   readonly manifest: RunManifest
-  /** Measured value per axis. Missing axes are inconclusive, never zero. */
   readonly metrics: Readonly<Record<string, number>>
   readonly rounds: RoundCounts
   readonly invariants: readonly InvariantResult[]
-  /** Failed provider/API calls. Any outage makes the result infrastructure-inconclusive. */
   readonly providerOutages: number
-  /** Optional override of the pre-registered baseline readings. */
   readonly baselineMetrics?: Readonly<Record<string, number>>
 }
 
-/** Compute a verdict from the manifest and measured values. Pure. */
 export function computeVerdict(input: VerdictInput): RunVerdict {
   const baselineMetrics = input.baselineMetrics ?? input.manifest.baseline?.metrics ?? {}
   const requestedInvariants = new Set(input.manifest.invariants)
@@ -261,7 +231,6 @@ function describeStatus(
   }
 }
 
-/** Evaluate the registered target axis against baseline readings. */
 export function evaluateTargetAxis(
   target: TargetRegistration,
   baselineMetrics: Readonly<Record<string, number>>,
@@ -341,7 +310,6 @@ export function evaluateTargetAxis(
   }
 }
 
-/** Evaluate the primary axis of a regression eval; it must hold, not improve. */
 export function evaluateRegressionAxis(
   target: TargetRegistration,
   baselineMetrics: Readonly<Record<string, number>>,
@@ -409,7 +377,6 @@ export function evaluateRegressionAxis(
   }
 }
 
-/** Evaluate one registered guardrail; any regression beyond its tolerance fails. */
 export function evaluateGuardrailAxis(
   guardrail: GuardrailRegistration,
   baselineMetrics: Readonly<Record<string, number>>,
@@ -478,7 +445,6 @@ export function evaluateGuardrailAxis(
   }
 }
 
-/** Evaluate one registered axis in a `diagnostic` run without a baseline gate. */
 export function evaluateDiagnosticAxis(
   kind: AxisKind,
   axis: { readonly metric: string; readonly direction: MetricDirection },

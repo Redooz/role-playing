@@ -5,21 +5,9 @@ import type {
 } from './arbiter-port.js'
 import type { RevocationReason, SessionEvent, TurnGrant } from './events.js'
 
-/**
- * Adapts the pure arbiter's effects to driver actions.
- *
- * The bridge owns the reducer state, serializes reductions so two policy
- * promises cannot interleave their effects, and exposes only the facts the
- * driver needs: the next generation to start, the current grant's turn and
- * deadline, and the request to end the session. It never emits policy events.
- */
-
 export interface ArbiterBridgeHost {
-  /** Push one already-shaped session event onto the driver's queue. */
   push(event: SessionEvent): void
-  /** Abort the matching generation, if it is the current one. */
   cancel(grantId: string, reason: RevocationReason): void
-  /** Mark the session ended and close the event stream. */
   end(): void
 }
 
@@ -60,7 +48,6 @@ export class ArbiterBridge<State, Context> {
     return this.#grantExpiresAtMs
   }
 
-  /** Remove and return the next generation, if the arbiter issued one. */
   takePendingStart(): PendingGeneration | undefined {
     const pending = this.#pendingStart
     this.#pendingStart = undefined

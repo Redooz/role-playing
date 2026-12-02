@@ -45,7 +45,6 @@ function interject(
   return runArbiter(state, { kind: 'request', request, nowMs })
 }
 
-/** Resolve the interject opportunity with a clock tick at its end. */
 function resolveAtWindowEnd(state: ArbiterState): ReturnType<typeof runArbiter> {
   return runArbiter(state, { kind: 'tick', nowMs: 1_820 })
 }
@@ -97,7 +96,6 @@ function collectThreeRequests(
   return next
 }
 
-/** A turn where `peer` asks first and `manager` declines, so `peer` holds it. */
 function peerGrantAfterDecline(): ArbiterState {
   const window = openWindow()
   const asked = runArbiter(
@@ -112,7 +110,6 @@ function peerGrantAfterDecline(): ArbiterState {
   ).state
 }
 
-/** A turn where `peer` asks first and `manager`'s policy fails. */
 function peerGrantAfterPolicyFailure(): ArbiterState {
   const asked = runArbiter(openWindow(), {
     kind: 'request',

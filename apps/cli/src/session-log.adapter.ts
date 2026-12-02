@@ -11,29 +11,11 @@ import {
 } from '@rp/session-core'
 import type { Clock } from '@rp/shared'
 
-/**
- * File-backed append-only session log (M1 D3/D4).
- *
- * The header is written once with `wx`: a session id is minted per process and
- * must never reuse an existing file. Each event is appended as it is emitted,
- * with a strictly increasing `seq`.
- *
- * A wall-mode session pins `tSim` to 0. `tSim` is documented as deterministic
- * simulated time; writing epoch milliseconds there would make normalized live
- * logs differ run to run. Wall time lives in `tWall`, which normalization zeros.
- *
- * After the first write failure the log is marked dead and refuses further
- * appends. A partial line can then only be the last line, which the reader
- * reports as truncation, instead of a broken interior line that every later read
- * rejects.
- */
-
 export interface SessionLog {
   readonly path: string
   append(event: SessionEvent): Promise<void>
 }
 
-/** Injected for tests so a partial write can be simulated deterministically. */
 export type AppendFile = (path: string, data: string, encoding: 'utf8') => Promise<void>
 
 export interface CreateFileSessionLogOptions {

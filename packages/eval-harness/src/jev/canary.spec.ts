@@ -5,13 +5,6 @@ import { assertJevSmokeSuite, runJevSmokeSuite } from './smoke-suite.js'
 
 const apiKey = process.env.OPENROUTER_API_KEY
 
-/**
- * Live canary for M0 gate G4.
- *
- * Skipped unless OPENROUTER_API_KEY is present. It proves the integration
- * against the real Decisions API; it does not gate behavior (no behavior
- * exists at M0).
- */
 describe.runIf(apiKey !== undefined && apiKey.trim() !== '')(
   'Jev canary (M0 gate G4, live OpenRouter Decisions API)',
   () => {

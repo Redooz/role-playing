@@ -4,14 +4,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findBaselineRegressions, packageOf, scoreMutants } from './mutation-floor.mjs'
 
-/**
- * Record the measured mutation baseline (M1 D9 / gate M1-G6).
- *
- * Run this only after `npm run mutation` on a clean tree. It writes the per-file
- * and per-package scores that `scripts/check-mutation-floor.mjs` enforces, and
- * refuses to record a baseline with nothing to measure.
- */
-
 const root = fileURLToPath(new URL('..', import.meta.url))
 const reportPath = join(root, 'reports', 'mutation', 'mutation.json')
 const baselinePath = join(root, 'evals', 'baselines', 'm1-mutation.json')

@@ -11,15 +11,6 @@ import type {
   RoutingTopology,
 } from './schemas.js'
 
-/**
- * Ownership-first move contract (M3d D2).
- *
- * The model answers only the four self-directed move Nouls. Code resolves the
- * owner and applies the contract: a settled self-directed move yields, one
- * owner speaks, a declared pair is resolved by a Choice or by ranking, and
- * anything unresolved yields. An unsettled answer uses the owner rule only.
- */
-
 export const MOVE_JUDGMENT_KEYS = [
   'closingMove',
   'selfAnswer',
@@ -36,9 +27,7 @@ export interface MoveDerivationInput {
   readonly moves: RoutingMoveJudgments
   readonly topology: RoutingTopology
   readonly seed: number
-  /** Central Choice winner; only a declared owner can be selected. */
   readonly selectedPersonaId?: string
-  /** Persona-arm direct-address answers that cleared the yes threshold. */
   readonly addressedPersonaIds?: readonly string[]
   readonly utterance?: string
 }
@@ -49,7 +38,6 @@ export interface MoveDerivation {
   readonly yieldReason?: MoveYieldReason
   readonly requests: readonly TurnRequest[]
   readonly declines: readonly RoutingDecline[]
-  /** `unsettled` only when the owner rule decided the turn. */
   readonly fallbackCause: 'unsettled' | null
   readonly ownerSelection: OwnerSelection
 }
@@ -146,14 +134,6 @@ function resolvedPairWinner(
   return rankTurnRequests(input.context, requests, input.seed)[0]!.personaId
 }
 
-/**
- * Apply the move contract. This function owns no deadline and no provider call.
- *
- * A settled self-directed move always yields. Otherwise an unsettled answer
- * speaks only for one resolved owner; a settled answer may also resolve a
- * declared pair by Choice (central) or ranking (persona). Every other case
- * yields with an explicit reason.
- */
 export function deriveMoveDecision(input: MoveDerivationInput): MoveDerivation {
   const utterance = input.utterance
   const addressed = addressedSet(input, utterance)

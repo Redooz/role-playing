@@ -29,131 +29,44 @@ import { MAX_ITERATOR_CLOSE_MS, describeModelError, settleWithin } from './strea
 export { SessionClosedError, SessionDriverError } from './errors.js'
 export { AsyncEventQueue } from './event-queue.js'
 
-/**
- * Single-agent text session driver (M1 D1).
- *
- * This is the product seam: a transport-agnostic library that turns commands
- * (`send`, `interrupt`, `close`) into §2.1 events. The CLI is one composition
- * root over it; the eval harness and the future API are others.
- *
- * M1 has one speaker, so there is no arbitration. The driver still mints one
- * implicit grant per turn and emits `turn.granted`: `persona.response.*`
- * requires a grant under the §3.2 wire contract, and emitting output without
- * one would make every transcript fail the §3.2 guard. Grant issuance here is
- * bookkeeping, not a second speaker being chosen.
- *
- * The driver reads the injected `Clock` for grant expiry and uses a wall-clock
- * timer only to enforce that expiry against a silent provider. It has no
- * module-level randomness and makes no random choice in M1.
- */
-
 export interface CreateTextSessionDriverOptions<
   State = unknown,
   Context = unknown,
   DirectorInput = unknown,
 > {
-  /** Minted once per process; never reused across restarts (M1 D3). */
   readonly sessionId: string
   readonly lang: SessionLanguage
-  /**
-   * Prepared system instructions (M2 D4). Prepended to every model request and
-   * kept out of the rolling history, so trimming can never drop them.
-   */
   readonly instructions?: readonly TextModelMessage[]
-  /**
-   * Instructions for the opening turn only. The two-bucket prompt uses the
-   * greeting pack alone for the first turn and the full pack afterwards.
-   * Defaults to `instructions` when absent.
-   */
   readonly greetingInstructions?: readonly TextModelMessage[]
-  /**
-   * Canonical BCP 47 locale (M2 D4). `lang` stays the base language; the locale
-   * is a separate stamp used for prompt selection and cached-request identity.
-   */
   readonly locale?: string
-  /** Present only when the session replays a registered task. */
   readonly taskId?: string
-  /** `wall` for a live session, `simulated` in tests and replay. */
   readonly clockMode?: ClockMode
   readonly clock: Clock
-  /**
-   * Single-persona model. Required when `personas` is absent; multi-persona
-   * sessions supply one model per `PersonaSession` instead.
-   */
   readonly model?: TextModelPort
-  /** Defaults to `persona-1`; M1 has exactly one speaker. */
   readonly personaId?: string
-  /** Implicit grant lifetime. Defaults to 60 seconds of injected clock time. */
   readonly grantTtlMs?: number
-  /**
-   * Keep at most this many recent messages in the model context. Defaults to
-   * 200. Older messages are dropped so a long live session cannot grow without
-   * bound; M1 has no summarisation policy.
-   */
   readonly maxHistoryMessages?: number
-  /**
-   * Maximum undelivered events before the session fails. Defaults to 100,000.
-   * A normal session never reaches it; the bound turns a stuck consumer into a
-   * clear error instead of unbounded memory growth.
-   */
   readonly maxQueuedEvents?: number
-  /**
-   * M3b: one entry per persona. When present the multi-persona driver runs and
-   * `arbiter`, `policy` and `buildContext` are required. Absent keeps the
-   * single-persona path exactly as it was.
-   */
   readonly personas?: readonly PersonaSession[]
-  /** Injected pure reducer. Required with `personas`; see `arbiter-port.ts`. */
   readonly arbiter?: SessionArbiterPort<State, Context>
-  /** Per-persona turn policy. Required with `personas`. */
   readonly policy?: PersonaTurnPolicy<Context>
-  /** Builds the opaque routing context for one turn. Required with `personas`. */
   readonly buildContext?: (input: TurnContextInput) => Context
-  /**
-   * Tie-break seed for one turn. Required with `personas`: the trial injects a
-   * seeded RNG stream so a run is reproducible, and the reducer never reads a
-   * random source itself.
-   */
   readonly seedSource?: () => number
-  /**
-   * Bounded request window. It also bounds each policy decision and is the
-   * deadline the driver uses to close an unfinished window, so it must match the
-   * arbiter's `requestWindowMs`. Defaults to 1,500 ms.
-   */
   readonly requestWindowMs?: number
-  /**
-   * V1: optional async Fast Director. It runs in the background after a
-   * learner-triggered turn commits; the reply hot path never waits for it.
-   * Absent keeps the M1/M2 driver byte-identical.
-   */
   readonly director?: SessionDirectorPort<DirectorInput>
-  /** Scenario resistance phases, in order. Required with `director`. */
   readonly directorPhases?: readonly SessionDirectorPhase[]
-  /** Maps the driver's context to the pure Director input. Required with `director`. */
   readonly buildDirectorInput?: (context: SessionDirectorContext) => DirectorInput
-  /** Renders the plain-text stage direction appended to post-greeting turns. */
   readonly renderTurnCue?: (stage: SessionTurnStage) => string
-  /** Turn budget passed to the Director. Defaults to 8. */
   readonly maxDirectorTurns?: number
 }
 
 export interface SessionDriver {
   readonly sessionId: string
-  /** One consumer. Events are yielded as they are produced, not after the turn. */
   readonly events: AsyncIterable<SessionEvent>
-  /**
-   * Open the first persona turn without a learner utterance (M2 D4). This is
-   * the text-only proxy for pickup → first word and uses the same grant
-   * machinery as `send()`.
-   */
   start(): Promise<void>
-  /** Commit one user utterance and stream the reply. Resolves when the turn ends. */
   send(text: string): Promise<void>
-  /** Abort the in-flight reply. No-op when nothing is streaming. */
   interrupt(): Promise<void>
-  /** Abort anything in flight, emit `session.completed`, and end the event stream. */
   close(): Promise<void>
-  /** Resolves when the session ends, including a natural Director wrap-up. */
   readonly completed?: Promise<void>
 }
 
@@ -172,10 +85,6 @@ interface ActiveTurn {
 
 type TurnOutcome = 'committed' | 'interrupted' | 'timeout' | 'provider_failure'
 
-/**
- * Create one text session. With `personas` the multi-persona driver runs; with
- * `model`/`personaId` the single-agent path is unchanged.
- */
 export function createTextSessionDriver<
   State = unknown,
   Context = unknown,
@@ -211,10 +120,8 @@ class TextSessionDriver<
   #turnCounter = 0
   #learnerTurns = 0
   #active: ActiveTurn | undefined
-  /** True once a greeting has committed; trimming must never drop it. */
   #greetingCommitted = false
 
-  /** V1 async Director; absent keeps the M1/M2 path unchanged. */
   readonly #director: DirectorCoordinator<DirectorInput> | undefined
   readonly completed: Promise<void>
   #resolveCompleted: () => void = () => undefined
@@ -553,12 +460,10 @@ class TextSessionDriver<
     })
   }
 
-  /** Stage directive for a post-greeting turn; empty when no Director is wired. */
   #stageMessages(): TextModelMessage[] {
     return this.#director?.stageMessages() ?? []
   }
 
-  /** End a naturally wrapped-up session exactly once. */
   #completeNaturally(): void {
     if (this.#closed) return
     this.#closed = true

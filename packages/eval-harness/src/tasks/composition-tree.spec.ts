@@ -5,15 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { compositionPath } from './composition-file.js'
 import { GRANDFATHERED_COMPOSITIONS, isGrandfathered } from './composition-grandfather.js'
 
-/**
- * The committed tree must honour the composition rule (M3c P2).
- *
- * Today every dataset version predates the rule, so the whole file is inert.
- * The spec still fails the moment a version is added without its composition:
- * `1.1.0` and `m3b-v2` must declare one, and only the four grandfathered pairs
- * may omit it.
- */
-
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 const TASKS_ROOT = join(REPO_ROOT, 'evals/tasks')
 

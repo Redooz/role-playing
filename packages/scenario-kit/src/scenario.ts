@@ -1,14 +1,6 @@
 import { baseLanguageOfLocale, canonicalizeLocale, localeMatchesLanguage } from '@rp/shared'
 import { z } from 'zod'
 
-/**
- * Scenario and scripted-user specifications (M2 D2).
- *
- * A scenario has one shared identity and one variant per locale, mirroring
- * `PersonaSpec`. Content lives in data files; this module is only the schema
- * and lookup. Nothing here reads the environment, the clock or a provider.
- */
-
 export const baseLanguageSchema = z.enum(['en', 'fr'])
 
 export const localeSchema = z.string().transform((value, ctx) => {
@@ -27,51 +19,29 @@ export const objectiveSchema = z.strictObject({
   id: z.string().min(1),
   description: z.string().min(1),
   successCriteria: z.array(z.string().min(1)).min(1),
-  /**
-   * Personas this objective applies to. Omitted means every persona in the
-   * variant, so M2 scenarios stay valid without a data migration.
-   */
   personaIds: z.array(z.string().min(1)).min(1).optional(),
-  /**
-   * Concrete lexical cues used when a scenario objective becomes a routing
-   * objective. Omitted means the routing-context builder derives cues from the
-   * id and description; existing M2 data stays valid.
-   */
   keywords: z.array(z.string().min(1)).min(1).optional(),
 })
 
 export type ScenarioObjective = z.infer<typeof objectiveSchema>
 
-/**
- * One resistance phase of a scenario (V1 D2).
- *
- * Phases are optional so frozen M2 scenarios stay valid without a data
- * migration. When present, ids must be unique and the arc advances in order.
- */
 export const scenarioPhaseSchema = z.strictObject({
-  /** Stable phase id, for example `opening_pushback`, `negotiation` or `wrap_up`. */
   id: z.string().min(1),
-  /** What the persona is trying to get from the learner in this phase. */
   goal: z.string().min(1),
-  /** How the persona pushes back before conceding. */
   resistance: z.string().min(1),
-  /** Plain-English condition that lets the arc advance to the next phase. */
   exitSignal: z.string().min(1),
 })
 
 export type ScenarioPhase = z.infer<typeof scenarioPhaseSchema>
 
 export const scriptedUserTurnSchema = z.strictObject({
-  /** A learner utterance, written in the variant's language and locale. */
   text: z.string().min(1),
-  /** Optional condition that ends the scripted run early. */
   stopCondition: z.string().min(1).optional(),
 })
 
 export type ScriptedUserTurn = z.infer<typeof scriptedUserTurnSchema>
 
 export const scriptedUserModelSchema = z.strictObject({
-  /** Pinned model id for an optional model-driven user probe. Never a grader. */
   id: z.string().min(1),
   seed: z.int().nonnegative(),
   transcriptPolicy: z.enum(['stored', 'restricted']),
@@ -116,17 +86,9 @@ export const scriptedUserSchema = z
 export type ScriptedUserSpec = z.infer<typeof scriptedUserSchema>
 
 export const scenarioOpeningSchema = z.strictObject({
-  /** The persona who opens the conversation. */
   personaId: z.string().min(1),
-  /**
-   * How the opening persona starts on this scenario's actual topic. It lives on
-   * the scenario, not the persona, so a persona reused across scenarios never
-   * leaks another scenario's nouns into its first turn. Required: a variant
-   * without an opening is a hard error, not a silent topic-less fallback.
-   */
   opensWith: z.string().min(1),
   situation: z.string().min(1),
-  /** A disclosure the persona must make in its first turn. */
   requiredDisclosure: z.string().min(1).optional(),
 })
 
@@ -142,9 +104,6 @@ export const scenarioVariantSchema = z
     facts: z.array(z.string().min(1)).min(1),
     objectives: z.array(objectiveSchema).min(1),
     opening: scenarioOpeningSchema,
-    /**
-     * Optional resistance arc. Omitted preserves the flat M2 scenario.
-     */
     phases: z.array(scenarioPhaseSchema).min(2).max(3).optional(),
     scriptedUser: scriptedUserSchema,
     successCriteria: z.array(z.string().min(1)).min(1),
@@ -321,7 +280,6 @@ export const scenarioSpecSchema = z
 
 export type ScenarioSpec = z.infer<typeof scenarioSpecSchema>
 
-/** Parse and validate a scenario at load. Data files call this before export. */
 export function defineScenario(input: unknown): ScenarioSpec {
   return scenarioSpecSchema.parse(input)
 }

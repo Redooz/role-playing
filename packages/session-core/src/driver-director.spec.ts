@@ -10,13 +10,6 @@ import {
   type TextModelRequest,
 } from './index.js'
 
-/**
- * Async Director integration (V1 D3).
- *
- * A controlled Director and a scripted model make the background timing
- * deterministic: `send()` must finish before any decision resolves.
- */
-
 const PHASES = [
   { id: 'opening_pushback', goal: 'g', resistance: 'r', exitSignal: 'e' },
   { id: 'negotiation', goal: 'g2', resistance: 'r2', exitSignal: 'e2' },

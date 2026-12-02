@@ -11,21 +11,6 @@ import type {
   ArbiterState,
 } from './types.js'
 
-/**
- * The bounded interject opportunity.
- *
- * The opportunity is `[interjectableFromMs, interjectWindowEndsAtMs)`. Earlier
- * requests are dropped because the holder has not had its hold; later ones have
- * expired. Accepted requests are collected, not granted: `tick` resolves them
- * with the same comparator, so simultaneous interjects are not decided by
- * arrival order.
- */
-
-/**
- * Most recent successful interjection by this persona, or negative infinity
- * when the persona never interjected. Records are appended in time order, so
- * the last match is the most recent one.
- */
 function lastInterjectionAt(counters: ArbiterCounters, personaId: PersonaId): number {
   let last = Number.NEGATIVE_INFINITY
   for (const record of counters.interjections) {
@@ -77,13 +62,6 @@ export function onInterject(
   }
 }
 
-/**
- * Resolve the bounded interject opportunity.
- *
- * No interject leaves the current grant untouched. One winner revokes the
- * current grant and issues the next one in the same step. At the streak cap the
- * agents stop instead, and the learner gets the turn.
- */
 export function resolveInterjects(
   state: ArbiterGrantState,
   nowMs: number,

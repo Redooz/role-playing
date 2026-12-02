@@ -53,19 +53,6 @@ export {
   SESSION_ID_PATTERN,
 } from './session-path.js'
 
-/**
- * Composition root for the text session CLI (M1 D4/D6).
- *
- * This is the only place that reads the LiveKit credentials, chooses a provider
- * and opens files. The driver, the REPL and the log codec stay provider- and
- * transport-agnostic.
- */
-
-/**
- * Render an untrusted argument for an error message. It has already failed the
- * pattern, but it can still carry terminal escape sequences; escaping and
- * truncating keeps a rejected value from reaching the terminal raw.
- */
 function printable(value: string): string {
   const bounded = value.length > 80 ? `${value.slice(0, 77)}...` : value
   return JSON.stringify(bounded)
@@ -471,10 +458,6 @@ function nonEmptyEnv(name: string): string | undefined {
   return value
 }
 
-/**
- * The composition root creates the models, so it releases them. A cleanup
- * failure is reported but never turns a finished session into a crash.
- */
 async function disposeModels(models: readonly TextModelPort[], io: CliIo): Promise<void> {
   for (const model of models) {
     try {
