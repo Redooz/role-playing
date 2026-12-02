@@ -200,10 +200,6 @@ describe('Jev axis grader', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Extended contract coverage                                                */
-/* ------------------------------------------------------------------------- */
-
 const SERVED_MODEL = 'typesafe/jev-1.14-20261014'
 
 function recordAt(seq: number, kind: SessionEventName, payload: unknown): TranscriptRecord {

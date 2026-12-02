@@ -149,10 +149,6 @@ export const responseCancellationReasonSchema = z.enum([
 
 export type ResponseCancellationReason = z.infer<typeof responseCancellationReasonSchema>
 
-/* ------------------------------------------------------------------------- */
-/* §2.1 payloads                                                             */
-/* ------------------------------------------------------------------------- */
-
 /**
  * Opens a session. `sessionId` is minted once per process (M1) and is not the
  * suite `runId` or the run's execution id: those identify an eval run, this
@@ -274,10 +270,6 @@ export const sessionCompletedPayloadSchema = z.strictObject({
   reason: z.literal('wrap_up').optional(),
 })
 
-/* ------------------------------------------------------------------------- */
-/* V1 async Fast Director telemetry (schema 1.6.0)                            */
-/* ------------------------------------------------------------------------- */
-
 /** Tactical cue attached to the next persona turn. */
 export const directorCueSchema = z.enum([
   'push_back',
@@ -315,10 +307,6 @@ export const directorFallbackPayloadSchema = z.strictObject({
 })
 
 export type DirectorFallbackPayload = z.infer<typeof directorFallbackPayloadSchema>
-
-/* ------------------------------------------------------------------------- */
-/* Event name → payload schema                                               */
-/* ------------------------------------------------------------------------- */
 
 /**
  * The complete §2.1 vocabulary. Keys are the exact event names; tools that only

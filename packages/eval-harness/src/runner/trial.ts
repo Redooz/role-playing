@@ -152,7 +152,6 @@ export async function withTrialTimeout<T>(
 ): Promise<T> {
   const controller = new AbortController()
   const workPromise = work(controller.signal)
-  // A request that times out may settle after the caller has moved on.
   workPromise.catch(() => undefined)
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
@@ -167,8 +166,6 @@ export async function withTrialTimeout<T>(
   } catch (error) {
     if (error instanceof TrialTimeoutError) {
       const graceMs = Math.max(1, Math.min(DEFAULT_STOP_GRACE_MS, trial.timeoutMs))
-      // `then` maps both fulfilment and rejection to "settled"; only the grace
-      // timer rejects, so the boolean really means "stopped".
       const stopped = await settleWithin(
         workPromise.then(
           () => true as const,

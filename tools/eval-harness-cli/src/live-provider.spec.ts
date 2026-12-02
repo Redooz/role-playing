@@ -245,7 +245,7 @@ describe('live provider selection', () => {
         model: 'test',
         messages: [{ role: 'user', content: 'hi' }],
       })) {
-        // no chunks
+        continue
       }
     }).rejects.toThrow(/bad request/)
     expect(calls).toBe(1)

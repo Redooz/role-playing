@@ -83,23 +83,18 @@ export function stripMarkdown(input: string): ReplaceResult {
     count += result.count
   }
 
-  // Fenced code blocks are removed whole: their content is not speech.
   apply(replaceAll(text, /```[\s\S]*?```/g, ''))
   apply(replaceAll(text, /~~~[\s\S]*?~~~/g, ''))
-  // Inline code keeps its content and loses the backticks.
   apply(replaceWithGroups(text, /`([^`\n]+)`/g))
 
   apply(replaceWithGroups(text, /!\[([^\]]*)\]\([^)]*\)/g))
   apply(replaceWithGroups(text, /\[([^\]]+)\]\([^)]*\)/g))
   apply(replaceWithGroups(text, /\[([^\]]+)\]\[[^\]]*\]/g))
 
-  // Line-leading constructs only; `3 > 2` and mid-line `#` are untouched.
   apply(replaceAll(text, /^[ \t]{0,3}#{1,6}[ \t]+/gm, ''))
   apply(replaceAll(text, /^[ \t]{0,3}>[ \t]?/gm, ''))
   apply(replaceAll(text, /^[ \t]{0,3}(?:[-*+]|\d{1,3}[.)])[ \t]+/gm, ''))
 
-  // Table delimiter rows disappear; a row with at least two pipes becomes
-  // space-separated prose. A single `|` in a sentence is preserved.
   apply(
     replaceAll(text, /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$/gm, ''),
   )
@@ -125,18 +120,13 @@ export function stripEmoji(input: string): ReplaceResult {
 }
 
 function normalizeWhitespace(text: string): string {
-  return (
-    text
-      .replace(/\r\n?/g, '\n')
-      .replace(/[ \t]+/g, ' ')
-      .replace(/ *\n */g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      // Removing an emoji can leave a space before a full stop or comma. French
-      // typography keeps its space before `?`, `!`, `:` and `;`, so only the
-      // languages that never use one are normalised here.
-      .replace(/ +([.,])(?=\s|$)/g, '$1')
-      .trim()
-  )
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/ +([.,])(?=\s|$)/g, '$1')
+    .trim()
 }
 
 /** Analyse one complete response. The returned `text` is safe to speak. */
@@ -239,7 +229,6 @@ export class SpeechTextFilter {
     this.#buffer = last ? '' : this.#buffer.slice(segment.length)
 
     if (analysis.text.length === 0) return ''
-    // Preserve the spoken separator between segments; `push` output is a stream.
     const requiresSpace =
       this.#emitted.length > 0 && !/\s$/.test(this.#emitted) && !segment.startsWith('\n')
     const output = requiresSpace ? ` ${analysis.text}` : analysis.text

@@ -39,8 +39,6 @@ export function onGenerationFailed(
     }
   }
 
-  // A holder that already streamed text is not silently swapped: the learner
-  // has heard part of that response, so the turn is yielded instead.
   const fallback =
     state.grant.lastPartialSequence < 0
       ? rankTurnRequests(

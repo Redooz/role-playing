@@ -383,8 +383,6 @@ export function routingArtifact(
   return routingDecisionArtifactSchema.parse({
     ...common,
     outcome: 'infrastructure_incomplete',
-    // A timeout keeps its cause so a report can count it, but it carries no
-    // decision and never becomes a fallback or a yield.
     observation: { kind: result.cause === 'timeout' ? 'timeout' : 'none' },
     error: result.error.trim() === '' ? 'routing policy failed without a message' : result.error,
   })

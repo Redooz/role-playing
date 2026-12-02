@@ -156,14 +156,10 @@ export async function* streamOpenAiCompatible(
           const chunk = parseChunk(data, options.createError)
           usage = readUsage(chunk) ?? usage
           const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : undefined
-          // A non-null finish_reason is also a valid end; some compatible
-          // servers omit the [DONE] sentinel.
           if (choice?.finish_reason !== undefined && choice.finish_reason !== null) {
             sawFinishReason = true
           }
           const text: unknown = choice?.delta?.content
-          // A role-only delta may carry `content: null`; the wire is unvalidated
-          // JSON, so check the type before treating it as text.
           if (typeof text === 'string' && text.length > 0) {
             firstContentAt ??= now()
             yield { text, done: false }

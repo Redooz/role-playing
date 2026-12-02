@@ -83,8 +83,6 @@ async function* filterStream(
     }
   }
 
-  // The provider ended without its final chunk. Mirror that failure boundary:
-  // the driver will report a provider_failure rather than a committed reply.
   options.onStats?.(filter.stats())
 }
 

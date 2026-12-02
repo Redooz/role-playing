@@ -130,8 +130,6 @@ export function scoreTrialTurnClasses(trial: TrialRecord): {
   }
 
   const grants = new Map(grantsByUserTurn(trial.records).map((turn) => [turn.turnIndex, turn]))
-  // The same labelled-turn set as `scoreTrialTurnTaking`: one label per turn, so
-  // the three class totals always add up to the all-turn denominator.
   const labels = new Map(
     trial.golden.speakerLabels.map((label) => [label.turnIndex, label] as const),
   )
@@ -189,8 +187,6 @@ export function createTurnTakingGrader(): Grader {
         ...invariantMetrics,
         [METRIC_ACCEPTABLE_SPEAKER_RATE]: acceptable / turns,
       }
-      // An empty class is unmeasured, so it is omitted rather than reported as
-      // zero: the verdict layer reads a missing metric as inconclusive.
       if (speak.total > 0) metrics[METRIC_REQUIRED_SPEAKER_RATE] = speak.appropriate / speak.total
       if (silence.total > 0) {
         metrics[METRIC_SILENCE_APPROPRIATE_RATE] = silence.appropriate / silence.total

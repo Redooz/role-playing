@@ -79,7 +79,6 @@ describe('single current grant', () => {
     expect(report.ok).toBe(false)
     expect(codes(report)).toEqual(['grant_conflict'])
     expect(report.violations[0]?.message).toMatch(/grant-1 is still current/)
-    // Invalid grant is not adopted, so downstream stale checks stay meaningful.
     expect(report.ledger.currentGrant?.grantId).toBe('grant-1')
   })
 

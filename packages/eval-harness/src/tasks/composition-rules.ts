@@ -49,7 +49,6 @@ export function checkPair(
     reportMissingComposition(pair, violations)
     return
   }
-  // A file that failed to parse was already reported by the walker.
   if (file.value === undefined) return
 
   const composition = parseFile(file, violations)
@@ -284,8 +283,6 @@ function checkMinFamilies(
     if (unit.family === undefined) missing.add(unit.path ?? filePath)
     else families.add(unit.family)
   }
-  // The walker sorts every violation before returning it, so insertion order
-  // here only has to be deterministic; sorting a Set of paths would be dead code.
   for (const path of missing) {
     violations.push({
       path,

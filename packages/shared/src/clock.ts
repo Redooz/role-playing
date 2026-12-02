@@ -73,7 +73,6 @@ export class FakeClock implements Clock {
       this.#sleepers = this.#sleepers.filter((sleeper) => sleeper !== next)
       this.#current = Math.max(this.#current, next.at)
       next.resolve()
-      // Let the woken continuation run before the clock moves again.
       await Promise.resolve()
     }
 

@@ -24,8 +24,6 @@ describe.runIf(apiKey !== undefined && apiKey.trim() !== '')(
           throw new Error('OPENROUTER_API_KEY must be set to run the Jev canary')
         }
 
-        // Bypass the cache: a canary that replays a cached response does not
-        // prove the live endpoint still works.
         const client = createJevClient({
           apiKey: key,
           cache: false,

@@ -27,7 +27,6 @@ describe('turn lifecycle', () => {
     const openedFirst = await first
     expect(order).toEqual(['first'])
 
-    // The first reply is still streaming, yet the second start already runs.
     const openedSecond = await second
     expect(order).toEqual(['first', 'second'])
 

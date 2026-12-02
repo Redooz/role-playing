@@ -312,8 +312,6 @@ export async function writeDataset(repoRoot) {
   checkDataset(tasks, goldens)
   const taskRoot = join(repoRoot, 'evals/tasks', DATASET, VERSION)
   const goldenRoot = join(repoRoot, 'evals/golden')
-  // Remove the previous version tree so a locale or id change cannot leave an
-  // orphan task behind. Never touches another version.
   rmSync(taskRoot, { recursive: true, force: true })
   for (const lang of LANGS)
     rmSync(join(goldenRoot, lang, VERSION), { recursive: true, force: true })

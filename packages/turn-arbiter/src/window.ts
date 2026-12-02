@@ -102,13 +102,10 @@ export function onUserCommitted(
   const window: ArbiterWindowState = {
     phase: 'window_open',
     turn,
-    // A new user utterance breaks any agent-only streak.
     counters: { ...state.counters, agentOnlyTurns: 0 },
   }
   const opened: ArbiterEffect[] = [emit('turn.opened', { turnId: input.turnId })]
 
-  // `closeWindowIfComplete` also covers a turn with no eligible persona: the
-  // empty window is complete at once and yields to the learner.
   return closeWindowIfComplete(window, turn, input.nowMs, config, opened)
 }
 

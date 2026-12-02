@@ -696,7 +696,6 @@ describe('multi-persona session driver', () => {
       harness.onEvent((event) => {
         if (event.type !== 'persona.response.started') return
         starts += 1
-        // The greeting is the first start; the next one belongs to "one".
         if (starts === 2) resolve()
       })
     })
@@ -713,7 +712,6 @@ describe('multi-persona session driver', () => {
     const utterances = harness.events.filter((event) => event.type === 'user.utterance.committed')
     const turns = harness.events.filter((event) => event.type === 'turn.opened')
     expect(utterances.map((event) => event.payload.text)).toEqual(['one', 'two', 'three'])
-    // The greeting plus one turn for each committed utterance.
     expect(turns).toHaveLength(4)
 
     let lastGrantId: string | undefined
@@ -736,7 +734,6 @@ describe('multi-persona session driver', () => {
     })
 
     const starting = driver.start()
-    // The single hop between the closed check and the greeting start.
     await Promise.resolve()
     const closing = driver.close()
 
@@ -765,7 +762,6 @@ describe('multi-persona session driver', () => {
               request: interjectRequest(input.turnId, input.personaId, input.targetGrantId!),
             }
           }
-          // Both ask to speak; the scripted arbiter grants the first request.
           return { kind: 'request', request: speakRequest(input.turnId, input.personaId) }
         },
       },
@@ -1512,7 +1508,7 @@ describe('multi-persona session driver', () => {
     await expect(
       (async () => {
         for await (const _event of driver.events) {
-          // Drain nothing: the bound is already exceeded.
+          continue
         }
       })(),
     ).rejects.toThrow(/not keeping up/)
@@ -1703,7 +1699,6 @@ describe('multi-persona session driver', () => {
             const first = turn === 0
             turn = 1
             if (first) throw new Error('manager failed')
-            // Let the peer's synchronous request win the window after the retry.
             await Promise.resolve()
           }
           return { kind: 'request', request: speakRequest(input.turnId, input.personaId) }

@@ -107,7 +107,6 @@ describe('Langfuse export in the eval CLI', () => {
     expect(artifact['traceIds']).toEqual({})
     expect(io.out.join('\n')).toContain('langfuse: export disabled')
 
-    // Export being off must not change the strict result artifact.
     const result = JSON.parse(
       await readFile(join(root, 'm0-canned-replay', 'result.json'), 'utf8'),
     ) as { verdict: { status: string } }

@@ -219,7 +219,6 @@ export class MultiPersonaSessionDriver<
     if (text.trim() === '') throw new SessionDriverError('an utterance must not be empty')
 
     const { turn } = await this.#turns.open(async (signal) => {
-      // A new utterance supersedes an in-flight reply; the arbiter revokes it.
       await this.#interrupt()
       if (this.#closed) throw new SessionClosedError()
 
@@ -317,9 +316,6 @@ export class MultiPersonaSessionDriver<
     personaIds: readonly string[],
   ): Promise<void> {
     const windowEndsAtMs = openedAtMs + this.#requestWindowMs
-    // A policy that times out on the wall clock necessarily reports at or after
-    // the window deadline; the driver's own timer proves it happened inside the
-    // bound, so record it at the last instant the arbiter still accepts.
     const failureNowMs = () => Math.min(this.#clock.now(), windowEndsAtMs - 1)
 
     await Promise.all(
@@ -356,7 +352,6 @@ export class MultiPersonaSessionDriver<
 
         const request = speakRequestFor(turnId, personaId, outcome.decision)
         if (request === undefined) {
-          // A malformed decision is a failed policy call, never a fabricated request.
           this.#failedThisTurn.add(personaId)
           await this.#bridge.reduce({
             kind: 'policy_failed',
@@ -372,9 +367,6 @@ export class MultiPersonaSessionDriver<
       }),
     )
 
-    // A grant means this turn's window already decided. Forcing a future tick
-    // then would act on the fresh grant's interject window (closing it before it
-    // opens, or expiring the grant when requestWindowMs >= grantTtlMs).
     if (this.#bridge.grantTurnId !== turnId) {
       await this.#bridge.reduce({
         kind: 'tick',
@@ -467,7 +459,6 @@ export class MultiPersonaSessionDriver<
         })
         if (request.greeting) this.#history.markGreetingCommitted()
       } else {
-        // Partial output is preserved as interrupted context, never silently lost.
         if (result.text.length > 0) {
           this.#history.append({
             role: 'assistant',

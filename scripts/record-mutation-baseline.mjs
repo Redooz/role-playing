@@ -33,9 +33,7 @@ function baselineScore(score) {
 let commit = 'unknown'
 try {
   commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
-} catch {
-  // A baseline can still be recorded outside a git checkout.
-}
+} catch {}
 
 const files = {}
 const byPackage = {}

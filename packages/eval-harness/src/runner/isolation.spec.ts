@@ -178,7 +178,6 @@ describe('M1 trial isolation', () => {
       },
     })
 
-    // The committed manifest runs 2 rounds over 6 tasks.
     expect(instances).toHaveLength(12)
     expect(instances.every((instance) => instance.state.disposed)).toBe(true)
     expect(instances.every((instance) => instance.state.disposeCalls === 1)).toBe(true)

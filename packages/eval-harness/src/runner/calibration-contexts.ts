@@ -92,8 +92,6 @@ export function sessionHistoryFromEvents(events: readonly SessionEvent[]): Sessi
     if (event.type === 'turn.opened') openings.push(event.payload.turnId)
   }
 
-  // The greeting opens the first turn before any learner turn; every later
-  // opening is the decision turn of the learner turn before it.
   return { turns, decisionTurnIds: openings.slice(1) }
 }
 

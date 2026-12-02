@@ -270,8 +270,6 @@ describe('run command provider and grader selection', () => {
   })
 
   it('selects the Jev grader and refuses the unpinned rubric', async () => {
-    // The deps env carries the key; the process env must not, so the test
-    // proves the injected environment is the one the grader is built from.
     vi.stubEnv('OPENROUTER_API_KEY', '')
     const root = await tempDir()
     const manifest = await writeManifest(root, {
@@ -646,7 +644,6 @@ describe('run command provider and grader selection', () => {
     expect(m2Res.err).toStrictEqual([])
     expect(m2Res.code).toBe(0)
 
-    // Default jevCacheDir falls back to <repoRoot>/evals/.cache when omitted in deps.
     const isolatedRepo = join(root, 'repo-fallback')
     const isolatedTaskDir = join(isolatedRepo, 'evals/tasks/synthetic-workplace-session/v1/en')
     await mkdir(isolatedTaskDir, { recursive: true })
@@ -671,7 +668,6 @@ describe('run command provider and grader selection', () => {
     expect(defaultCacheRes.code).toBe(0)
     expect((await readdir(join(isolatedRepo, 'evals', '.cache'))).length).toBeGreaterThan(0)
 
-    // Live provider without simulatedUser must NOT require simulatedUserProviderFactory / OpenRouter key.
     const liveNoSimManifest = await writeManifest(root, {
       provider: { mode: 'live', label: 'canned', allowLive: true },
     })
@@ -686,7 +682,6 @@ describe('run command provider and grader selection', () => {
     )
     expect(liveNoSimRes.code).toBe(1)
 
-    // Canned provider with simulatedUser task must NOT build live OpenRouter simulatedUserProviderFactory.
     const cannedSimManifest = await writeManifest(root, {
       run: { runId: 'canned-sim', suite: 'canned-sim', purpose: 'diagnostic' },
       tasks: {

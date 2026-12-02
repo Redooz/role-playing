@@ -265,7 +265,6 @@ export async function drainPostLoopDirector(options: {
     options.completedPromise,
     async () => {
       await options.waitState.waitForDirectorOutcomes(options.committedLearnerTurns)
-      // Let `already_closed` -> `onComplete()` resolve `driver.completed` before closing.
       await Promise.resolve()
     },
     options.signal,

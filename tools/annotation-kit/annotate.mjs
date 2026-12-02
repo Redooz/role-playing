@@ -175,8 +175,6 @@ async function submit(file, opts) {
   if (missing.length) throw new Error(`missing axes: ${missing.map((a) => a.name).join(', ')}`)
 
   const submittedAt = label.submittedAt ?? new Date().toISOString()
-  // Score identity is (id, name, date): a stable id + reused timestamp makes retries update, not duplicate.
-  // The pass id is part of the seed so two annotator passes coexist instead of overwriting each other.
   const scores = AXES.map((a) => {
     const s = normalizeScore(a.name, label.scores[a.name], opts.allowMissingEvidence)
     return {

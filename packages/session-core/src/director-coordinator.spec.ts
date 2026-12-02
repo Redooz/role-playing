@@ -263,7 +263,6 @@ describe('DirectorCoordinator', () => {
       closure: 'none',
     })
 
-    // Valid step to phase[1] with 60-char cueNote succeeds; backwards step then fails.
     const validNote = 'x'.repeat(60)
     h.coordinator.schedule([{ role: 'user', content: 'advance' }], 5)
     h.pending.at(-1)!.resolve({
@@ -335,7 +334,6 @@ describe('DirectorCoordinator', () => {
   it('drops stale resolutions and keeps newer in-flight calls tracked until settled or stopped', async () => {
     const h = makeHarness({ clockMs: 100 })
 
-    // Superseding schedule() aborts the first call and records stale_dropped when it resolves late.
     h.coordinator.schedule([{ role: 'user', content: 'first' }], 1)
     const first = h.pending[0]!
     h.setClock(150)
@@ -345,7 +343,6 @@ describe('DirectorCoordinator', () => {
     expect(first.signal.aborted).toBe(true)
     expect(second.signal.aborted).toBe(false)
 
-    // First call ignores abort and resolves late: must emit stale_dropped and NOT clear second's inFlight.
     h.setClock(200)
     first.resolve({ speaker: 'manager', nextPhase: 'negotiation', cue: 'concede', closure: 'none' })
     await flush()
@@ -363,7 +360,6 @@ describe('DirectorCoordinator', () => {
     h.coordinator.stageMessages()
     expect(h.stages.at(-1)?.phase?.id).toBe('opening_pushback')
 
-    // Second call must STILL be tracked and abortable by stop().
     h.coordinator.stop()
     expect(second.signal.aborted).toBe(true)
     second.resolve({ speaker: 'manager', cue: 'probe', closure: 'none' })
@@ -380,7 +376,6 @@ describe('DirectorCoordinator', () => {
     h.coordinator.stageMessages()
     expect(h.stages.at(-1)?.cue).toBe('neutral')
 
-    // Calling stop() when idle is a safe no-op.
     h.coordinator.stop()
   })
 

@@ -185,7 +185,6 @@ describe('findHotPathDirectorBlocks', () => {
         latencyMs: 120,
         modelId: 'gemma',
       }),
-      // Next turn arrives while turn 2's Director call is still in flight -> stale_dropped during active reply is NOT a block.
       rec(7, 500, 'user.utterance.committed', { text: 'Friday?' }),
       rec(8, 501, 'persona.response.started', { grantId: 'g3' }, 'contentFree'),
       rec(9, 550, 'director.fallback', { reason: 'stale_dropped', latencyMs: 49 }, 'contentFree'),
@@ -220,7 +219,6 @@ describe('findHotPathDirectorBlocks', () => {
       }),
       rec(5, 120, 'persona.response.started', { grantId: 'g2' }, 'contentFree'),
       rec(6, 200, 'persona.response.committed', { grantId: 'g2', text: 'Sure' }),
-      // Timeout during an active reply after turn 1 committed IS a block; stale_dropped during dispatch or active reply is NOT.
       rec(7, 250, 'user.utterance.committed', { text: 'Turn 2' }),
       rec(8, 250, 'director.fallback', { reason: 'stale_dropped', latencyMs: 30 }, 'contentFree'),
       rec(9, 251, 'persona.response.started', { grantId: 'g3' }, 'contentFree'),

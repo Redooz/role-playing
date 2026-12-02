@@ -91,7 +91,6 @@ describe('main command routing', () => {
   })
 
   it('reports a missing command for a sparse argument list', async () => {
-    // `readonly string[]` can contain a hole at runtime; the guard names it.
     const { code, err, out } = await invoke(new Array<string>(1))
 
     expect(code).toBe(2)

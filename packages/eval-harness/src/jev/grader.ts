@@ -238,8 +238,6 @@ async function evaluate(
   const metrics: Record<string, number> = {}
   for (const [metric, value] of sums) metrics[metric] = value.total / value.count
 
-  // Code guardrails travel with the semantic grader so a live manifest can
-  // register one grader and still gate on plain-text and failure-rate axes.
   const allCompleted = context.trials.filter((trial) => trial.ok)
   const speech = allCompleted
     .map((trial) => trial.speech)

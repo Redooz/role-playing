@@ -413,7 +413,6 @@ describe('hasMeasuredAgreement', () => {
 
 describe('committed JSON schemas', () => {
   it('match z.toJSONSchema output', async () => {
-    // Snapshot-update path, opt-in only. Normal test runs never touch the repo.
     if (process.env['UPDATE_SCHEMAS'] === '1') {
       await writeSchemaFiles(SCHEMAS_DIR)
     }
@@ -538,11 +537,6 @@ describe('multi-persona task and speaker labels', () => {
     )
   })
 })
-
-// ---------------------------------------------------------------------------
-// Contract coverage: every constant, field rule, refinement message and
-// boundary value declared in `schema.ts`.
-// ---------------------------------------------------------------------------
 
 type IssueSnapshot = { code?: string | undefined; path: PropertyKey[]; message: string }
 

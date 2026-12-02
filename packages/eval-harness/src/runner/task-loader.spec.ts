@@ -280,9 +280,6 @@ describe('loadSelectedTasks duplicates', () => {
 
 describe('loadSelectedTasks ordering', () => {
   it('orders by selected language order, then task id', async () => {
-    // File names and task ids deliberately disagree in both languages, and the
-    // id ranges interleave, so only the language-order-then-id comparison can
-    // produce the expected result.
     await withTree(
       {
         [taskPath('fr', 'a.json')]: task({ id: 'task-a', lang: 'fr' }),

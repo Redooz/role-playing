@@ -497,7 +497,6 @@ describe('Jev client failure semantics', () => {
 
 const unkeyableJudgment: JevJudgment = {
   metadata: judgment.metadata,
-  // A BigInt passes the state schema but the canonical JSON codec cannot encode it.
   state: { utterance: 'Please send the report by Friday.', attempt: 1n },
   question: judgment.question,
 }
@@ -694,8 +693,6 @@ describe('Jev client cache keys', () => {
 
 describe('Jev client request serialization guard', () => {
   it('fails as a configuration error when the request body cannot be serialized', async () => {
-    // The cache key uses the canonical JSON codec, which ignores inherited
-    // `toJSON` hooks; the request body uses JSON.stringify, which calls them.
     const cause = new Error('cannot encode this state')
     const hostile = Object.create({
       toJSON: () => {

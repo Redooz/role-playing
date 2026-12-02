@@ -190,7 +190,6 @@ export function computeVerdict(input: VerdictInput): RunVerdict {
   )
   if (statusReason !== undefined) reasons.push(statusReason)
 
-  // Keep only registered invariant ids, even if a caller passed extras.
   const registeredInvariants = invariants.filter((invariant) =>
     requestedInvariants.has(invariant.id),
   )

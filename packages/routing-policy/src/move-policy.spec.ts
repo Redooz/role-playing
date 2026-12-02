@@ -131,7 +131,6 @@ describe('deriveMoveDecision', () => {
     })
     expect(result.ownerSelection).toEqual({ kind: 'addressed', personaId: 'manager' })
     expect(result.requests[0]?.addressedByUser).toBe(true)
-    // Confidence is the complement of the strongest self-directed signal.
     expect(result.requests[0]?.confidence).toBe(0.5)
   })
 

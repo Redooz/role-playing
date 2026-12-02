@@ -32,7 +32,6 @@ export function scoreMutants(mutants) {
         ignored += 1
         break
       default:
-        // RuntimeError/CompileError are excluded from both scores.
         errors += 1
         break
     }
@@ -147,8 +146,6 @@ export function evaluateMutationFloor(report, baseline) {
     }
   }
 
-  // Validate before scoring: a malformed entry must fail the gate, not quietly
-  // remove its mutants from a package score.
   const validated = []
   for (const [file, data] of Object.entries(reportFiles)) {
     if (data === null || typeof data !== 'object' || !Array.isArray(data.mutants)) {

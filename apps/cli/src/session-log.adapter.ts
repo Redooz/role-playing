@@ -65,8 +65,6 @@ export async function createFileSessionLog(
         throw new Error('session log is closed after a failed write; refusing further appends')
       }
 
-      // Validation happens before the write. A rejected event is a caller bug,
-      // not a broken file, so it must not kill the log.
       const record = sessionLogRecordLine(
         transcriptRecordSchema.parse(
           buildSessionLogRecord({

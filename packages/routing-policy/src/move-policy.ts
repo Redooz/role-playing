@@ -140,12 +140,9 @@ function resolvedPairWinner(
   addressed: ReadonlySet<string>,
 ): string | undefined {
   if (input.topology === 'central_selection') {
-    // The Choice may only pick one of the declared owners; anything else is a
-    // missing winner, not a speaker.
     return personaIds.find((personaId) => personaId === input.selectedPersonaId)
   }
   const requests = personaIds.map((personaId) => requestFor(input, personaId, addressed, utterance))
-  // The ranking returns one entry per request, and a pair always ranks two.
   return rankTurnRequests(input.context, requests, input.seed)[0]!.personaId
 }
 
@@ -158,8 +155,6 @@ function resolvedPairWinner(
  * yields with an explicit reason.
  */
 export function deriveMoveDecision(input: MoveDerivationInput): MoveDerivation {
-  // A missing utterance is defaulted by the feature helpers to the committed
-  // learner turn, so it is passed through instead of resolved twice.
   const utterance = input.utterance
   const addressed = addressedSet(input, utterance)
   const ownerSelection = selectOwner(input.context, [...addressed], utterance)
@@ -173,8 +168,6 @@ export function deriveMoveDecision(input: MoveDerivationInput): MoveDerivation {
     : null
 
   if (fallbackCause !== null) {
-    // The owner rule is "speak when exactly one owner is resolved". A direct
-    // address resolves one of several owners, so it speaks here too.
     if (ownerSelection.kind === 'unique' || ownerSelection.kind === 'addressed') {
       return speakDecision(
         input,

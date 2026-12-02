@@ -51,7 +51,6 @@ describe('text latency measurement', () => {
       expect(turn.ttftMs).toBeGreaterThanOrEqual(0)
       expect(turn.totalMs).toBeGreaterThanOrEqual(turn.ttftMs)
       expect(turn.providerTtftMs).toBeCloseTo(0.5)
-      // Independently injectable clocks can disagree; the bench clamps at 0.
       expect(turn.localOverheadMs).toBeCloseTo(Math.max(0, turn.ttftMs - 0.5))
     }
 
@@ -187,7 +186,6 @@ describe('text latency measurement', () => {
                   return new Promise(() => undefined)
                 },
                 return(): Promise<IteratorResult<TextModelChunk>> {
-                  // The abandoned request reports after the next turn starts.
                   setTimeout(() => {
                     timings.push({
                       ...id,
@@ -233,7 +231,6 @@ describe('text latency measurement', () => {
     expect(measurement.turns[0]?.providerTtftMs).toBeCloseTo(0.5)
   })
 })
-// draft additions for session-latency.spec.ts
 
 const driverState = vi.hoisted(() => ({
   factory: undefined as undefined | ((options: unknown) => unknown),

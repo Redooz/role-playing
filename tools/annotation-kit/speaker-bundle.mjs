@@ -17,9 +17,6 @@ import { registerHooks } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { annotatorCase, labelClass, manifestRow } from './speaker-cases.mjs'
 
-// Node 26 strips types but does not rewrite `.js` to `.ts` inside a workspace
-// package. The bundle reads scenario and persona data from source, so it uses
-// the same resolve hook as the CLI entrypoints.
 registerHooks({
   resolve(specifier, context, nextResolve) {
     try {
@@ -65,9 +62,7 @@ function goldenFor(goldensRoot, lang, version, taskId) {
   for (const name of [`${taskId}.json`, `golden-${taskId}.json`]) {
     try {
       return JSON.parse(readFileSync(join(goldensRoot, lang, version, name), 'utf8'))
-    } catch {
-      // Try the other committed naming convention.
-    }
+    } catch {}
   }
   throw new Error(`no golden for ${lang}/${version}/${taskId}`)
 }

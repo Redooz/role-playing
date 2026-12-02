@@ -317,7 +317,6 @@ describe('turn arbiter interjection', () => {
     const peerGrant = granted(state)
     expect(peerGrant.grant.personaId).toBe('peer')
 
-    // The manager interjected at 1830 and is cooling down until 4830.
     const blocked = runArbiter(peerGrant, {
       kind: 'request',
       request: makeInterject('manager', peerGrant.grant.grantId, { turnId: 'turn-2' }),
@@ -325,7 +324,6 @@ describe('turn arbiter interjection', () => {
     })
     expect(blocked.effects).toEqual([])
 
-    // The client never interjected, so the manager's cooldown must not apply.
     const allowed = runArbiter(peerGrant, {
       kind: 'request',
       request: makeInterject('client', peerGrant.grant.grantId, { turnId: 'turn-2' }),

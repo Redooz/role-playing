@@ -71,8 +71,6 @@ describe('validateTaskTree with an unsorted readdir', () => {
     const root = await mkdtemp(join(tmpdir(), 'rp-eval-order-'))
     try {
       const languageDir = join(root, 'evals/tasks/synthetic-workplace/v1/en')
-      // `a.json` sorts before `a/x.json` by full path, even though `a` sorts
-      // before `a.json` by directory entry name.
       await mkdir(join(languageDir, 'a'), { recursive: true })
       await writeFile(join(languageDir, 'a/x.json'), taskJson('dup', 'speaker-002'), 'utf8')
       await writeFile(join(languageDir, 'a.json'), taskJson('dup', 'speaker-001'), 'utf8')
@@ -97,7 +95,6 @@ describe('validateTaskTree with an unsorted readdir', () => {
     try {
       const languageDir = join(root, 'evals/tasks/synthetic-workplace/v1/en')
       await mkdir(languageDir, { recursive: true })
-      // Creation order is the reverse of lexical order.
       await writeFile(join(languageDir, 'zz.json'), taskJson('dup', 'speaker-002'), 'utf8')
       await writeFile(join(languageDir, 'aa.json'), taskJson('dup', 'speaker-001'), 'utf8')
 

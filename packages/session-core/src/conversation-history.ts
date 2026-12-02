@@ -37,7 +37,6 @@ export class ConversationHistory {
     const protectedCount = this.#greetingCommitted ? 1 : 0
     this.#messages.splice(protectedCount, overflow)
 
-    // Keep the retained context starting with a user turn after the greeting.
     while (this.#messages[protectedCount]?.role === 'assistant') {
       this.#messages.splice(protectedCount, 1)
     }

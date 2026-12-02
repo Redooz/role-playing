@@ -89,7 +89,6 @@ export function renderStyle(variant: PersonaVariant): string {
 export function renderOpening(variant: PersonaVariant, scenario: ScenarioVariant): string {
   return [
     '## Opening',
-    // The scenario owns the opening topic; the persona never supplies it.
     scenario.opening.opensWith,
     `Situation: ${scenario.opening.situation}`,
     ...(variant.greeting.requiredDisclosure === undefined

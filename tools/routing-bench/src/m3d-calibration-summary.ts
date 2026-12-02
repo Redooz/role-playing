@@ -81,8 +81,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function metricOf(metrics: unknown, key: string): number {
   if (!isRecord(metrics)) throw new Error('the reference run has no metrics record')
   const value = metrics[key]
-  // `Number.isFinite` rejects every non-number, so no separate type guard is
-  // needed; the cast is safe behind the guard.
   if (!Number.isFinite(value)) throw new Error(`the reference run has no finite "${key}" reading`)
   return value as number
 }
@@ -101,7 +99,6 @@ export function referenceReadings(runId: string, metrics: unknown): ReferenceRea
 export function declineTallies(entries: readonly RoutingMatrixEntry[]): readonly DeclineTally[] {
   const counts = new Map<string, DeclineTally>()
   for (const entry of entries) {
-    // A failed call has no decision; it is counted by the matrix, never parsed.
     if (entry.artifact.outcome !== 'completed' || entry.artifact.decision === undefined) continue
     const decision = routingDecisionSchema.parse(entry.artifact.decision)
     for (const decline of decision.declines) {

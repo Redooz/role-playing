@@ -439,7 +439,6 @@ describe('runJevRoutingReplay persona requests', () => {
         return {
           ok: true as const,
           observation: personaObservation({
-            // Exactly at the settled-yes threshold: `>= 0.7` is a yes.
             directlyAddressed: persona.id === 'peer' ? 0.7 : 0,
           }),
         }

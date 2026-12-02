@@ -76,8 +76,6 @@ describe('parseOptions', () => {
   })
 
   it('skips a hole in the argument array instead of reading it as a flag', () => {
-    // Defensive guard: `noUncheckedIndexedAccess` makes the index a
-    // `string | undefined`; a sparse array exercises that branch.
     const sparse = new Array<string>(2)
 
     expect(parseOptions(sparse)).toStrictEqual(new Map())

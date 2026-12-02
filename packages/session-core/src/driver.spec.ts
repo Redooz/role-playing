@@ -168,8 +168,6 @@ function expectCancellationInvariants(events: readonly SessionEvent[]): void {
     }
   }
 
-  // One cancelled event per cancelled turn is guaranteed by the single-terminal
-  // check above; this keeps the count explicit for the fuzz report.
   expect([...terminalByGrant.values()].filter((value) => value === 'cancelled')).toHaveLength(
     cancelledCount,
   )
@@ -325,7 +323,7 @@ describe('text session driver', () => {
     await expect(
       (async () => {
         for await (const _event of driver.events) {
-          // The bound is exceeded before the consumer starts.
+          continue
         }
       })(),
     ).rejects.toThrow(/not keeping up/)
@@ -437,7 +435,6 @@ describe('text session driver', () => {
     await harness.driver.interrupt()
     await starting
 
-    // The turn counter advanced even though no greeting committed.
     await expect(harness.driver.start()).rejects.toBeInstanceOf(SessionDriverError)
     await runToEnd(harness)
   })
@@ -498,7 +495,6 @@ describe('text session driver', () => {
     const model = scriptedModel({ chunks: ['Hello'] })
     const harness = openSession(model, { maxHistoryMessages: 2 })
 
-    // A successful greeting is the only thing that is protected from trimming.
     await harness.driver.start()
     await harness.driver.send('one')
     await harness.driver.send('two')
@@ -552,8 +548,6 @@ describe('text session driver', () => {
       kind: 'canned',
       label: 'string-throw',
       complete() {
-        // A provider can reject with a plain string; the driver must not crash
-        // while formatting the cause.
         throw 'boom'
       },
     }
@@ -631,7 +625,6 @@ describe('text session driver', () => {
 
     expect(model.requests).toHaveLength(6)
     expect(model.requests.at(-1)?.messages).toHaveLength(3)
-    // Trimming keeps a user turn first, so the pair is not cut in half.
     expect(model.requests.at(-1)?.messages[0]?.role).toBe('user')
   })
 
@@ -721,7 +714,6 @@ describe('text session driver', () => {
       const harness = openSession(scriptedModel({ chunks: ['ok'] }))
       await harness.driver.send('go')
       await runToEnd(harness)
-      // One clear for the grant deadline and one for the bounded close timer.
       expect(clear.mock.calls.length).toBeGreaterThanOrEqual(2)
     } finally {
       clear.mockRestore()
@@ -934,7 +926,7 @@ describe('text session driver', () => {
 
     for (let trial = 0; trial < 60; trial += 1) {
       const chunkCount = 1 + random.int(5)
-      const interruptAt = random.int(chunkCount + 2) - 1 // -1 = never, 0 = before the first chunk
+      const interruptAt = random.int(chunkCount + 2) - 1
       const doubleInterrupt = random.bool(0.3)
       const closeDuringStream = random.bool(0.2)
       const closeAt = closeDuringStream ? random.int(chunkCount + 1) : -1
@@ -1829,8 +1821,6 @@ describe('text session driver', () => {
         yield { text: 'one', done: false }
         await new Promise(() => undefined)
       },
-      // Only used when the driver closes the iterator after an interrupt.
-      // It is attached below because ports are plain objects.
     }
     const iteratorPort: TextModelPort = {
       ...model,

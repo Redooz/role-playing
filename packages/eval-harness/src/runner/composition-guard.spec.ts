@@ -159,7 +159,6 @@ describe('assertCompositionCoversSelection', () => {
         repoRoot: await treeWith(compositionFile({ splits: {} })),
         dataset: DATASET,
         version: VERSION,
-        // Holdout first: the guard still reports the sorted first slice.
         tasks: [loaded(speakTask), loaded(calibration)],
         goldens,
       }),
@@ -174,8 +173,6 @@ describe('assertCompositionCoversSelection', () => {
         repoRoot: root,
         dataset: DATASET,
         version: '1.0.0',
-        // A selection that would lose the silence class still runs: the legacy
-        // path is skipped, not guessed.
         tasks: [loaded(speakTask)],
         goldens,
       }),

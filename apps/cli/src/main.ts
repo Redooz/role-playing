@@ -243,7 +243,6 @@ export async function main(argv: readonly string[]): Promise<number> {
     )
     return 2
   }
-  // parseArgs supplies the default, so the value is always present.
   const logDir = resolve(values['log-dir'] as string)
 
   let logPath: string
@@ -289,8 +288,6 @@ export async function main(argv: readonly string[]): Promise<number> {
     provider = { kind: 'live', label: models[0]!.label }
     clock = new SystemClock()
     clockMode = 'wall'
-    // V1: one-persona live sessions get the async Fast Director. Two-persona
-    // routing stays provisional jev-central until V4; canned mode stays offline.
     if (
       shouldCreateCliDirector({
         personaCount: personaSpecs.length,
@@ -429,9 +426,6 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   try {
     await driver.start()
-    // Open stdin only after the greeting. With piped input, creating readline
-    // first lets EOF close the interface while the greeting is still streaming,
-    // so the already-buffered learner lines would never be iterated.
     rl = createInterface({
       input: process.stdin,
       output: process.stdout,

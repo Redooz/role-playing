@@ -318,8 +318,6 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
           throw new HarnessConfigError(`replay failure: ${error.message}`)
         }
 
-        // A configuration error means the run cannot be trusted, not that this
-        // trial measured a failure. `errors.ts` promises exactly that.
         if (error instanceof HarnessConfigError) throw error
 
         trials.push(failedTrial(round, task, error))
@@ -423,8 +421,6 @@ export async function executeRun(options: ExecuteRunOptions): Promise<Evaluation
   const v1DiagnosticsByTrial =
     v1DiagnosticsEntries.length === 0 ? undefined : Object.fromEntries(v1DiagnosticsEntries)
 
-  // Parse the artifact we are about to persist: a result that does not satisfy
-  // its own schema must never reach disk.
   return {
     result: parseRunResult(result),
     transcripts,

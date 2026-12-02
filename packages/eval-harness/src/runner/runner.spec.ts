@@ -80,12 +80,10 @@ describe('executeRun (gate G1)', () => {
       expect(sha256Hex(firstTranscript.jsonl)).toBe(firstTranscript.sha256)
     }
 
-    // Tasks come from both languages, not just the easy one.
     expect(new Set(first.transcripts.map((transcript) => transcript.lang))).toEqual(
       new Set(['en', 'fr']),
     )
 
-    // One execution identity for the whole run, distinct from the suite id.
     const executionIds = new Set(
       first.transcripts.flatMap((transcript) =>
         transcript.records.map((record) => record.executionId),
@@ -319,7 +317,6 @@ describe('executeRun (gate G1)', () => {
     expect(failed.every((trial) => trial.taskId === failingTaskId)).toBe(true)
     expect(failed.every((trial) => trial.error?.includes('trial boom'))).toBe(true)
 
-    // Every other task still produced exactly the transcript of a clean run.
     const clean = await executeRun({ repoRoot, manifest: raw, wallClock: fixedWallClock })
     const cleanTranscripts = new Map(
       clean.transcripts.map((transcript) => [
@@ -466,7 +463,6 @@ async function runWithAdvancedTime<T>(start: () => Promise<T>): Promise<T> {
 
     const deadline = Date.now() + 3_000
     while (outcome === undefined && Date.now() < deadline) {
-      // Let file IO and promise chains progress before moving simulated time.
       await new Promise((resolve) => setImmediate(resolve))
       if (vi.getTimerCount() > 0) await vi.advanceTimersByTimeAsync(1_000)
     }

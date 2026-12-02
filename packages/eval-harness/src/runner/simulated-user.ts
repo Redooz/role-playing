@@ -76,8 +76,6 @@ export function buildSimulatedLearnerMessages(
     `- Stay strictly in character as ${scenarioCopy.learnerRole}; never speak for ${personaDisplayName}.`,
   ].join('\n')
 
-  // From the learner model's viewpoint, the colleague is the 'user' prompt and
-  // prior learner turns are its own 'assistant' outputs.
   const mappedHistory: TextModelMessage[] = history.map((entry) => ({
     role: entry.role === 'assistant' ? 'user' : 'assistant',
     content: entry.content,

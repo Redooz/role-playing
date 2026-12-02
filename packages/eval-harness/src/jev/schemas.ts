@@ -37,7 +37,6 @@ export const jevQuestionMetadataSchema = z.object({
   lang: z.enum(['en', 'fr']),
   locale: z.string().trim().min(1).optional(),
   rubricVersion: nonEmptyText,
-  // A different grader is a different model, and this package may only call the pin.
   graderVersion: z.literal(JEV_MODEL),
   extractionVersion: nonEmptyText,
 })

@@ -1585,7 +1585,6 @@ describe('replay labels from the saved header', () => {
       readFile: async () => saved,
     })
 
-    // A one-persona log keeps the plain prefix; `> 1` is the multi-persona gate.
     expect(io.text()).toContain('persona> Hi')
     expect(io.text()).not.toContain('[manager] Hi')
     expect(io.text()).toContain('[turn incomplete: routing failed]')

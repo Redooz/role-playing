@@ -29,9 +29,7 @@ const state = vi.hoisted(() => ({
 vi.mock('node:readline/promises', () => ({
   createInterface: vi.fn(() => ({
     close: state.closeInterface,
-    async *[Symbol.asyncIterator]() {
-      // runCli is mocked; the loop never runs.
-    },
+    async *[Symbol.asyncIterator]() {},
   })),
 }))
 

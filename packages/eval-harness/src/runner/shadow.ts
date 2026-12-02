@@ -222,7 +222,6 @@ function recordFor(
       latencyMs: result.policyLatencyMs,
       usage: null,
       agreement: null,
-      // Keep a deadline visible as a timeout, but never as a decision.
       observation: { kind: result.cause === 'timeout' ? 'timeout' : 'none' },
       error: result.error.trim() === '' ? 'shadow policy failed without a message' : result.error,
     })
@@ -244,8 +243,6 @@ function recordFor(
     unsettled: decision.unsettledPersonas.length > 0 || fallbackCauseOf(decision) === 'unsettled',
     latencyMs: result.policyLatencyMs,
     usage: usageFromObservation(result.observation),
-    // A failed model call is incomplete and never enters the agreement
-    // denominator. An unsettled answer is a model decision and stays comparable.
     agreement: sameOutcome(outcomeOf(input.liveDecision), outcome),
     observation: result.observation,
   })
