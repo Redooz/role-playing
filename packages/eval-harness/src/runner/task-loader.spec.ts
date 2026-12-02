@@ -7,15 +7,6 @@ import { HarnessConfigError } from './errors.js'
 import type { TaskSelection } from './manifest.js'
 import { loadSelectedTasks } from './task-loader.js'
 
-/**
- * Specs for the task loader: discovery, validation, filters, coverage and
- * deterministic ordering.
- *
- * Every test writes its own tree under a throwaway temp root and removes it in
- * `finally`, so the repository tree and the real `evals/tasks/` data never take
- * part in these checks.
- */
-
 const DATASET = 'task-loader-probe'
 const VERSION = 'v1'
 
@@ -47,7 +38,6 @@ function task(overrides: Partial<TaskEntry> = {}): TaskEntry {
   }
 }
 
-/** Writes `relative path -> JSON value` into a fresh temp root, then cleans up. */
 async function withTree(
   files: Record<string, unknown>,
   run: (root: string) => Promise<void>,

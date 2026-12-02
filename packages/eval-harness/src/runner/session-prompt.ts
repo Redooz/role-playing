@@ -10,15 +10,6 @@ import { canonicalizeLocale, hashValue } from '@rp/shared'
 import { scenarioById } from '@rp/scenario-kit'
 import type { TaskEntry } from '../tasks/schema.js'
 
-/**
- * Session prompt resolution (M2 D7).
- *
- * Resolves the persona, scenario, locale and pinned date a session task names,
- * then renders the versioned prompt family. A missing persona, scenario,
- * version or locale variant is a task error, never a fallback.
- */
-
-/** A session task is missing its prompt date, persona, scenario or script. */
 export class SessionTaskError extends Error {
   constructor(message: string) {
     super(message)
@@ -71,7 +62,6 @@ function resolvePersonaPrompt(
   return { prompt, locale }
 }
 
-/** Resolve persona, scenario, locale and render the versioned prompt. */
 export function resolveSessionPrompt(
   task: TaskEntry,
   currentDate: string,
@@ -85,13 +75,6 @@ export function resolveSessionPrompt(
   return resolvePersonaPrompt(task, session.personaId, currentDate, mode, style)
 }
 
-/**
- * Resolve one prompt per eligible persona in driver order.
- *
- * A single-persona task keeps the M2 path. A multi-persona task requires the
- * persona prompt mode: the generic baseline has one identity and cannot speak as
- * two characters.
- */
 export function resolveSessionPrompts(
   task: TaskEntry,
   currentDate: string,
@@ -116,11 +99,6 @@ export function resolveSessionPrompts(
   }))
 }
 
-/**
- * M1-style generic baseline prompt. It has no persona identity, scenario facts
- * or two-bucket split, so the capability run compares the candidate against the
- * behaviour M1 actually had.
- */
 export const GENERIC_PROMPT_TEMPLATE_VERSION = 'm2-generic-baseline-v1'
 
 function buildGenericPrompt(
@@ -154,10 +132,8 @@ function buildGenericPrompt(
   }
 }
 
-/** The template version a session manifest must agree with. */
 export const SESSION_PROMPT_TEMPLATE_VERSION = PROMPT_TEMPLATE_VERSION
 
-/** The template version for each prompt family. */
 export const SESSION_PROMPT_TEMPLATE_VERSIONS: Readonly<Record<PromptStyle, string>> = {
   harmony: PROMPT_TEMPLATE_VERSION,
   gemma: promptVersionForStyle('gemma'),

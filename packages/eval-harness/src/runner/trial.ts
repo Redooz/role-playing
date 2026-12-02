@@ -2,34 +2,9 @@ import { FakeClock, createSeededRandom, sha256Hex, type SeededRandom } from '@rp
 import type { Lang, TaskEntry } from '../tasks/schema.js'
 import type { CompletionProvider } from './canned-provider.js'
 
-/**
- * Per-trial isolation (M0 D3 follow-up, M1 D7).
- *
- * A trial gets its own simulated clock, RNG stream, provider instance, copy of
- * the task, and (in the runner) a restored `process.env`. That is the isolation
- * this code provides; it is **not** a claim of full isolation. AGENTS.md lists
- * the still-open gaps: no per-trial process/worker/container boundary, no
- * external database reset, no per-trial filesystem workspace, no generic
- * network-mock or module-cache reset, and no live-provider teardown test against
- * a real socket.
- *
- * M1 adds the live half: a per-trial timeout for a hung provider or stalled
- * stream, a bounded grace window for the abandoned work to stop, disposal in the
- * runner's `finally`, and an environment snapshot restored after every trial.
- * The provider's `dispose()` releases sockets, timers and other per-trial
- * resources; the harness proves it is called on success, failure and timeout.
- */
-
 const DEFAULT_TRIAL_TIMEOUT_MS = 30_000
-/** How long abandoned work gets to stop before cleanup is declared failed. */
 const DEFAULT_STOP_GRACE_MS = 1_000
 
-/**
- * Thrown when one trial exceeds its budget; the provider or stream is stalled.
- * `stopped` is false when the work ignored the abort signal and was still running
- * when the grace window expired, which makes the trial an infrastructure failure
- * rather than a clean timeout.
- */
 export class TrialTimeoutError extends Error {
   readonly trialId: string
   readonly timeoutMs: number
@@ -48,41 +23,27 @@ export class TrialTimeoutError extends Error {
   }
 }
 
-/** Builds a new provider for one trial. Must never return a shared instance. */
 export type ProviderFactory = () => CompletionProvider
 
 export interface TrialEnvironment {
-  /** Stable identity for diagnostics: round, language and task id. */
   readonly trialId: string
-  /** Derived from the master seed, so the same trial always uses the same stream. */
   readonly seed: number
   readonly clock: FakeClock
   readonly random: SeededRandom
   readonly provider: CompletionProvider
-  /** A private copy; mutating it cannot affect another trial. */
   readonly task: TaskEntry
-  /** Wall-clock budget for the trial. */
   readonly timeoutMs: number
   dispose(): Promise<void>
 }
 
 export interface CreateTrialEnvironmentOptions {
-  /** The manifest's master seed. Each trial derives its own stream from it. */
   readonly masterSeed: number
-  /** Zero-based round number. */
   readonly round: number
   readonly task: TaskEntry
   readonly providerFactory: ProviderFactory
-  /** Trial budget. Defaults to 30 seconds. */
   readonly timeoutMs?: number
 }
 
-/**
- * Derive a trial seed without depending on trial order or earlier trials.
- *
- * Hashing the master seed with the round, language and task id means a trial
- * replayed alone uses the same stream as the same trial replayed after others.
- */
 export function deriveTrialSeed(
   masterSeed: number,
   round: number,
@@ -100,12 +61,6 @@ export function deriveTrialSeed(
   return Number.parseInt(digest.slice(0, 8), 16)
 }
 
-/**
- * Create the clean environment for one trial.
- *
- * `task` is deep-copied and the provider factory is called exactly once, so a
- * caller cannot accidentally share mutable state between trials.
- */
 export function createTrialEnvironment(options: CreateTrialEnvironmentOptions): TrialEnvironment {
   const { masterSeed, round, task, providerFactory } = options
   const timeoutMs = options.timeoutMs ?? DEFAULT_TRIAL_TIMEOUT_MS
@@ -134,18 +89,6 @@ export function createTrialEnvironment(options: CreateTrialEnvironmentOptions): 
   }
 }
 
-/**
- * Race one trial's work against its wall-clock budget.
- *
- * On timeout the controller is aborted so the provider and replay loop can stop.
- * Before rejecting, the abandoned work gets a bounded grace window: if it is
- * still running when that expires, the error says so and the runner records an
- * infrastructure failure. Waiting here matters because the runner restores the
- * environment snapshot and disposes the provider immediately afterwards.
- *
- * A late rejection is attached to `workPromise` so it never becomes an unhandled
- * rejection. The caller still disposes the environment in `finally`.
- */
 export async function withTrialTimeout<T>(
   trial: Pick<TrialEnvironment, 'trialId' | 'timeoutMs'>,
   work: (signal: AbortSignal) => Promise<T>,
@@ -184,13 +127,6 @@ export async function withTrialTimeout<T>(
   }
 }
 
-/**
- * Wait for a promise, but never longer than `ms`. Rejects when the limit is
- * reached **and** when the promise rejects; cleanup that must not re-introduce
- * a hang still needs to surface a failed dispose. The attached `catch` only
- * stops a late rejection becoming an unhandled one when the timer wins. Used
- * for cleanup that must not re-introduce a hang.
- */
 export async function settleWithin<T>(
   promise: Promise<T>,
   ms: number,
@@ -209,10 +145,6 @@ export async function settleWithin<T>(
   }
 }
 
-/**
- * Snapshot the process environment so a trial cannot leak variables into the
- * next one. Restoring removes keys a trial added and resets changed values.
- */
 export interface EnvironmentSnapshot {
   restore(): void
 }

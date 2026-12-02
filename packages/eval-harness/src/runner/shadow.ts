@@ -19,16 +19,6 @@ import {
   type RoutingReplayResult,
 } from './routing.js'
 
-/**
- * Shadow routing arms (M3b D4).
- *
- * The live control arm (`det-persona`) already made the session decision. The
- * three non-live arms run afterwards on the same public context and record what
- * they would have decided. They cannot emit events, grant a turn, revoke a turn
- * or change the transcript: this module has no session dependency and only
- * returns records.
- */
-
 export const SHADOW_SCHEMA_VERSION = '1.0.0'
 export const SHADOW_DEADLINE_MS = 2_500
 export const SHADOW_ARM_IDS = ['jev-persona', 'det-central', 'jev-central'] as const
@@ -133,7 +123,6 @@ export interface ShadowRunInput {
   readonly context: RoutingContext
   readonly liveDecision: RoutingDecision
   readonly seed: number
-  /** Defaults to the M3a shadow deadline; it is never a live turn deadline. */
   readonly deadlineMs?: number
 }
 
@@ -304,7 +293,6 @@ function summarizeArm(arm: ShadowArmId, records: readonly ShadowRecord[]) {
   })
 }
 
-/** Aggregate records without forming a composite score or selecting an arm. */
 export function summarizeShadowRecords(
   taskId: string,
   lang: 'en' | 'fr',
@@ -334,12 +322,6 @@ export function summarizeShadowRecords(
   })
 }
 
-/**
- * Run the three non-live arms after the live control decision.
- *
- * The deterministic arm needs no provider. A Jev failure is an incomplete
- * record, never a yield or a decline. The live decision is read-only input.
- */
 export async function runShadowArms(
   input: ShadowRunInput,
   judge: JevRoutingJudge,
@@ -370,7 +352,6 @@ export async function runShadowArms(
   }
 }
 
-/** Append exact shadow records to a restricted JSONL sidecar. */
 export async function writeShadowRecords(
   path: string,
   records: readonly ShadowRecord[],
@@ -381,7 +362,6 @@ export async function writeShadowRecords(
   await appendFile(path, `${lines.join('\n')}\n`, 'utf8')
 }
 
-/** Write the JSON summary beside the JSONL records; there is no dashboard. */
 export async function writeShadowSummary(path: string, summary: ShadowSummary): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, `${JSON.stringify(shadowSummarySchema.parse(summary), null, 2)}\n`, 'utf8')

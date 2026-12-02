@@ -36,7 +36,6 @@ function cannedProviderFor(task: TaskEntry) {
   return createCannedProvider(buildCannedEntriesForTask(task))
 }
 
-/** A copy of the first fixture with a replacement turn list. */
 function withTurns(turns: TaskEntry['content']['turns']): TaskEntry {
   const clone = structuredClone(loadTask(taskPaths[0]))
   return taskEntrySchema.parse({ ...clone, content: { ...clone.content, turns } })

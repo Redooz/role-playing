@@ -12,19 +12,6 @@ import {
 } from './manifest.js'
 import { computeVerdict, runVerdictSchema } from './verdict.js'
 
-/**
- * Persisted run artifact (M0 D3/D6, Architecture Plan v5 §4.1.8).
- *
- * One `result.json` per run plus the pre-registered manifest copy. The artifact
- * carries every version stamp needed to reproduce the decision (code SHA when
- * available, task dataset/version, grader id/version and judge model, rubric
- * version, seed, transcript schema version) and per-axis metrics only — there is no
- * composite score field anywhere, by design (§4.1.7).
- *
- * A committed baseline under `evals/baselines/<suite>.json` is the same shape
- * with `verdict.status === "accepted"`, so `compare` can read either one.
- */
-
 export const RUN_RESULT_SCHEMA_VERSION = '3.0.0'
 
 const hex64Schema = z.string().regex(/^[0-9a-f]{64}$/, 'must be a lowercase SHA-256 hex digest')
@@ -43,7 +30,6 @@ export const metricReadingsSchema = z
 export type MetricReadings = z.infer<typeof metricReadingsSchema>
 
 export const versionsSchema = z.strictObject({
-  /** Git commit of the code under test, when the caller could resolve one. */
   codeSha: z.string().min(1).optional(),
   transcriptSchemaVersion: z.string().min(1),
   taskDataset: z.string().min(1),
@@ -59,22 +45,15 @@ export const versionsSchema = z.strictObject({
 export type RunVersions = z.infer<typeof versionsSchema>
 
 export const trialOutcomeSchema = z.strictObject({
-  /** The round this trial belongs to. */
   round: z.int().nonnegative(),
   taskId: z.string().min(1),
   lang: langSchema,
   ok: z.boolean(),
-  /** Number of transcript records the trial produced. */
   records: z.int().nonnegative(),
-  /** SHA-256 of the normalized JSONL transcript, when the trial produced one. */
   transcriptSha256: hex64Schema.optional(),
-  /** Path relative to the run directory. */
   transcriptPath: z.string().min(1).optional(),
-  /** Last simulated timestamp in the transcript, in milliseconds. */
   simDurationMs: z.number().finite().nonnegative().optional(),
-  /** Set only for failed trials; never turned into a score of zero. */
   error: z.string().min(1).optional(),
-  /** True when the failure came from the provider/API surface. */
   providerOutage: z.boolean(),
 })
 
@@ -84,7 +63,6 @@ export const transcriptArtifactSchema = z.strictObject({
   taskId: z.string().min(1),
   lang: langSchema,
   round: z.int().nonnegative(),
-  /** Path relative to the run directory. */
   path: z.string().min(1),
   sha256: hex64Schema,
 })
@@ -92,15 +70,11 @@ export const transcriptArtifactSchema = z.strictObject({
 export type TranscriptArtifact = z.infer<typeof transcriptArtifactSchema>
 
 export const runSummarySchema = z.strictObject({
-  /** Rounds pre-registered in the manifest. */
   requestedRounds: z.int().nonnegative(),
-  /** Rounds attempted. A round covers every selected task. */
   attempts: z.int().nonnegative(),
-  /** Rounds where every trial succeeded. */
   completed: z.int().nonnegative(),
   failed: z.int().nonnegative(),
   failureRate: z.number().finite().min(0).max(1),
-  /** Trials across all rounds (tasks × rounds). */
   trials: z.int().nonnegative(),
   failedTrials: z.int().nonnegative(),
 })
@@ -131,12 +105,9 @@ export const runResultSchema = z
     manifestHash: hex64Schema,
     manifest: runManifestSchema,
     verdict: runVerdictSchema,
-    /** Per-axis measurements. No composite score exists on purpose. */
     metrics: metricReadingsSchema,
     invariants: z.array(invariantResultSchema),
-    /** Reliability view over the same trials; reported with pass^1, never alone. */
     passMetrics: passMetricsSchema.optional(),
-    /** Per-axis pass^1 and pass^k reliability readings, when per-trial grades exist. */
     axisPassMetrics: z.record(metricNameSchema, passMetricsSchema).optional(),
     trials: z.array(trialOutcomeSchema),
     transcripts: z.array(transcriptArtifactSchema),
@@ -238,18 +209,15 @@ export const runResultSchema = z
 
 export type RunResult = z.infer<typeof runResultSchema>
 
-/** Parse a stored run/baseline artifact, throwing a ZodError on invalid input. */
 export function parseRunResult(input: unknown): RunResult {
   return runResultSchema.parse(input)
 }
 
-/** Relative layout for one normalized transcript file inside a run directory. */
 export function transcriptRelativePath(round: number, lang: string, taskId: string): string {
   const safeId = taskId.replace(/[^A-Za-z0-9._-]/g, '_')
   return `transcripts/round-${round}/${lang}/${safeId}.jsonl`
 }
 
-/** Version stamps for a completed run. Wall-clock time is only run metadata. */
 export function buildVersions(input: {
   readonly manifest: RunManifest
   readonly codeSha?: string | undefined

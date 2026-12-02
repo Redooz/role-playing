@@ -16,17 +16,8 @@ import {
 import type { TaskEntry } from '../tasks/schema.js'
 import { SessionTaskError, type SessionPersonaPrompt } from './session-prompt.js'
 
-/**
- * Session driver wiring (M2 D7, M3b).
- *
- * Builds the text driver a session task runs on — single-persona, or the
- * multi-persona arbiter driver — and wraps every persona model with the shared
- * plain-text filter. It holds no transcript or scoring state.
- */
-
 export type SessionPolicyId = 'det-persona' | 'fixed-rotation'
 
-/** Apply the shared plain-text filter between a model and the driver. */
 export function withPlainText(inner: TextModelPort): TextModelPort {
   return {
     kind: inner.kind,
@@ -63,7 +54,6 @@ async function* filterChunks(chunks: AsyncIterable<TextModelChunk>): AsyncIterab
   }
 }
 
-/** Multi-persona driver wiring for the live runner. */
 export function createMultiPersonaDriver(options: {
   readonly task: TaskEntry
   readonly prompts: readonly SessionPersonaPrompt[]

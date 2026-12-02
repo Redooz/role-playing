@@ -2,15 +2,6 @@ import type { TextModelMessage, TranscriptRecord } from '@rp/session-core'
 import type { TrialRecord } from './grader.js'
 import type { InvariantId } from './manifest.js'
 
-/**
- * V1 deterministic code invariants & telemetry aggregators (V1 D4).
- *
- * Pure helpers over transcripts and captured wire messages: models grade
- * naturalness, while code enforces Bucket A isolation, zero cross-scenario noun
- * leaks in openings, non-blocking async Director ordering, and latency/outcome
- * accounting.
- */
-
 export const FORBIDDEN_OPENING_NOUNS_BY_SCENARIO: Readonly<Record<string, readonly string[]>> = {
   'request-deadline-extension': [
     'ticket',
@@ -83,7 +74,6 @@ export interface BucketAIsolationResult {
   readonly detail?: string
 }
 
-/** Find any cross-scenario noun phrases leaked in an opening persona reply. */
 export function findCrossScenarioLeaks(scenarioId: string, openingText: string): string[] {
   const terms = FORBIDDEN_OPENING_NOUNS_BY_SCENARIO[scenarioId]
   if (terms === undefined || openingText === '') return []
@@ -97,7 +87,6 @@ export function findCrossScenarioLeaks(scenarioId: string, openingText: string):
   return [...leaks].sort((left, right) => left.localeCompare(right))
 }
 
-/** Verify the wire request sent for the opening greeting matches Bucket A only. */
 export function checkBucketAIsolation(input: BucketAIsolationInput): BucketAIsolationResult {
   const { capturedGreetingMessages, expectedGreetingMessages } = input
   if (capturedGreetingMessages === undefined) {
@@ -143,14 +132,6 @@ export function checkBucketAIsolation(input: BucketAIsolationInput): BucketAIsol
   return { ok: true }
 }
 
-/**
- * Count Director events that violated async non-blocking ordering.
- *
- * A `director.decision` or non-stale `director.fallback` may only emit after at
- * least one learner-triggered persona reply has committed, and never while a
- * hot-path dispatch or persona reply is actively in flight. `stale_dropped`
- * during an active reply is expected async cancellation and is never a block.
- */
 export function findHotPathDirectorBlocks(records: readonly TranscriptRecord[]): number {
   let learnerRepliesCommitted = 0
   let inHotPathDispatch = false
@@ -208,7 +189,6 @@ export interface ComputeTrialV1MetricsInput {
   readonly bucketAIsolation: BucketAIsolationResult
 }
 
-/** Derive V1 per-trial code diagnostics from a finished session transcript. */
 export function computeTrialV1Metrics(input: ComputeTrialV1MetricsInput): TrialV1Diagnostics {
   const { scenarioId, records, bucketAIsolation } = input
 
@@ -318,7 +298,6 @@ export function computeTrialV1Metrics(input: ComputeTrialV1MetricsInput): TrialV
   }
 }
 
-/** Nearest-rank percentile for `p` in `(0, 100]`. Returns `0` when empty. */
 export function nearestRankPercentile(values: readonly number[], p: number): number {
   if (values.length === 0) return 0
   const sorted = [...values].sort((left, right) => left - right)
@@ -326,7 +305,6 @@ export function nearestRankPercentile(values: readonly number[], p: number): num
   return sorted[index]!
 }
 
-/** Aggregate V1 code metrics across completed trials carrying `v1Diagnostics`. */
 export function aggregateV1Metrics(trials: readonly TrialRecord[]): Record<string, number> {
   const diagnostics = trials
     .filter((trial) => trial.ok && trial.v1Diagnostics !== undefined)
@@ -388,7 +366,6 @@ export function aggregateV1Metrics(trials: readonly TrialRecord[]): Record<strin
   }
 }
 
-/** Evaluate and emit the three V1 hard invariants across completed trials. */
 export function appendV1Invariants(
   completed: readonly TrialRecord[],
   nothingCompleted: boolean,

@@ -30,7 +30,6 @@ export interface RoutingComparisonRun {
   readonly artifactsByArm: Readonly<Record<string, readonly RoutingDecisionArtifact[]>>
 }
 
-/** Run every registered arm against the same tasks and build exact artifacts. */
 export async function runRoutingComparison(
   tasks: readonly RoutingComparisonTask[],
   arms: readonly RoutingComparisonArm[],
@@ -84,12 +83,6 @@ export interface RoutingArmVerdict {
   readonly verdict: 'baseline' | 'target_met' | 'target_missed' | 'incomplete'
 }
 
-/**
- * Compare each non-baseline arm with the reference arm per language.
- *
- * A target met is not a policy selection. Incomplete trial data cannot pass, and
- * no composite score is formed.
- */
 export function computeRoutingArmVerdicts(
   matrix: RoutingMatrixReport,
   baselineArmId: string,

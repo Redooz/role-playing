@@ -21,32 +21,11 @@ import {
 import { HarnessConfigError, errorMessage } from './errors.js'
 import type { LoadedTask } from './task-loader.js'
 
-/**
- * Run-time composition presence guard (M3c P2).
- *
- * `validate:tasks` checks the whole tree before a run, exact counts included.
- * This guard checks only what filtering can break: after the split, language and
- * locale filters, every class a version declares must still have at least one
- * selected unit. Exact-count matching stays in the walker, so a deliberate
- * locale or id subset is not rejected here.
- *
- * A pair with no composition file is skipped only when it is grandfathered;
- * any other version that reaches a run without a contract is a configuration
- * error, so a layer that adds a version cannot skip the rule by not running
- * `validate:tasks` first. A composition that exists but is broken, mislabelled
- * or missing a selected slice is also a configuration error: a run against an
- * unreadable contract cannot be trusted, and `errors.ts` maps that to exit code
- * 2 before any trial.
- */
-
 export interface CompositionGuardInput {
-  /** Repository root: the directory containing `evals/`. */
   readonly repoRoot: string
   readonly dataset: string
   readonly version: string
-  /** Tasks left after the manifest's split, language and locale filters. */
   readonly tasks: readonly LoadedTask[]
-  /** Golden entries loaded for the same version and languages. */
   readonly goldens: readonly GoldenEntry[]
 }
 
@@ -173,7 +152,6 @@ function toLabelRecord(entry: GoldenEntry, version: string): CompositionLabelRec
   }
 }
 
-/** `undefined` means no composition file: the legacy path, not an error. */
 async function readComposition(path: string): Promise<unknown> {
   let bytes: Buffer
   try {

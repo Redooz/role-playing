@@ -11,15 +11,6 @@ import type { LoadedTask } from './task-loader.js'
 import type { ProviderFactory } from './trial.js'
 import type { Grader } from './grader.js'
 
-/**
- * Run configuration guards.
- *
- * Rejects a manifest, grader or provider combination the run cannot honour
- * before any trial starts, and builds the provider factory the trials share.
- * Every rejection is a `HarnessConfigError`, never a failed measurement.
- */
-
-/** A grader must match the grader, kind and rubric the manifest pre-registered. */
 export function assertGraderMatchesManifest(grader: Grader, manifest: RunManifest): void {
   if (
     grader.id !== manifest.grader.id ||
@@ -42,7 +33,6 @@ export function assertGraderMatchesManifest(grader: Grader, manifest: RunManifes
   }
 }
 
-/** A session task needs a pinned prompt date and a registered multi-persona policy. */
 export function assertSessionPrompt(manifest: RunManifest, tasks: readonly LoadedTask[]): void {
   const sessionTasks = tasks.filter(({ task }) => task.mode === 'session')
   if (sessionTasks.length === 0) return
@@ -97,7 +87,6 @@ export function assertSessionPrompt(manifest: RunManifest, tasks: readonly Loade
   }
 }
 
-/** Build the per-trial provider factory from the manifest's provider mode. */
 export function createProviderFactory(
   manifest: RunManifest,
   tasks: readonly LoadedTask[],

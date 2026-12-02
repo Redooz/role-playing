@@ -47,7 +47,6 @@ function manifest(overrides: Record<string, unknown> = {}): RunManifest {
   return parseManifest({ ...structuredClone(baseRaw), ...overrides })
 }
 
-/** A valid prompt block; `version` is pinned to the harmony template. */
 function prompt(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { version: SESSION_PROMPT_TEMPLATE_VERSION, currentDate: DATE, ...extra }
 }

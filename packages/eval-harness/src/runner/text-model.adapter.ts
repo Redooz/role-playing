@@ -6,25 +6,10 @@ import type {
 } from '@rp/session-core'
 import type { CompletionMessage, CompletionProvider, CompletionRequest } from './canned-provider.js'
 
-/**
- * Adapt the eval harness's `CompletionProvider` to the session driver's
- * `TextModelPort` (M1 D1).
- *
- * `session-core` owns the model port; the harness keeps its own provider shape
- * for recorded replay and adapts it here, so the driver never accepts two
- * request shapes and the canned provider keeps its payload-hash lookup.
- *
- * Metadata is merged with the request's own labels. The driver contributes
- * `lang`; a replay can contribute `taskId` and `turnIndex` so a recorded
- * response is found by the same hash it was stored under.
- */
 export interface CompletionProviderTextModelOptions {
   readonly provider: CompletionProvider
-  /** Provider label used in the completion request. Defaults to `persona`. */
   readonly providerName?: string
-  /** Model label used in the completion request. Defaults to `canned/persona-v1`. */
   readonly model?: string
-  /** Extra labels merged into every request; request metadata wins on a clash. */
   readonly metadata?: Readonly<Record<string, string>>
 }
 
@@ -72,10 +57,6 @@ function mergeMetadata(
   return { ...base, ...overlay }
 }
 
-/**
- * Forward abort signals to the provider and also enforce them at the stream
- * boundary so providers that ignore signals still stop yielding after cancel.
- */
 async function* stopOnAbort(
   chunks: AsyncIterable<{ readonly text: string; readonly done: boolean }>,
   options: TextModelCompleteOptions | undefined,

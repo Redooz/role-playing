@@ -1,10 +1,3 @@
-/**
- * Shared builders for the session runner specs.
- *
- * Test-only: one scripted single-persona task, one two-persona task and the fake
- * providers/judge the session specs drive them with. Excluded from mutation
- * (`*.fixtures.ts`), like the routing-policy and turn-arbiter fixtures.
- */
 import { FakeClock } from '@rp/shared'
 import type { JevRoutingJudge } from '../jev/routing.js'
 import type { CompletionProvider } from './canned-provider.js'

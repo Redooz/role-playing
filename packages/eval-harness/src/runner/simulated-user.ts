@@ -8,17 +8,7 @@ import {
   type CompletionProvider,
 } from './canned-provider.js'
 
-/**
- * Simulated workplace learner for multi-turn V1 naturalness evals (V1 D4).
- *
- * Acts strictly as task input over `CompletionProvider`, never as a grader.
- * Receives scenario facts and objectives so it can participate realistically,
- * while hiding internal scenario phases (`resistance`, `exitSignal`, Director
- * cues) so phase advancement is tested naturally rather than by cue leakage.
- */
-
 export interface SimulatedTurnMessage {
-  /** `'assistant'` = AI character's reply; `'user'` = learner's own utterance. */
   readonly role: 'user' | 'assistant'
   readonly content: string
 }
@@ -45,10 +35,6 @@ const PROFILE_GUIDANCE: Readonly<Record<SimulatedUserProfile, string>> = {
   ].join('\n'),
 }
 
-/**
- * Build `[system, ..., user]` prompt messages for the simulated learner's next
- * turn. Excludes all scenario phase definitions (`resistance` / `exitSignal`).
- */
 export function buildSimulatedLearnerMessages(
   input: BuildSimulatedLearnerMessagesInput,
 ): TextModelMessage[] {
@@ -92,7 +78,6 @@ export function buildSimulatedLearnerMessages(
   return messages
 }
 
-/** Clean learner text to plain spoken text; throws when empty after filtering. */
 export function sanitizeLearnerTurn(raw: string): string {
   const cleaned = sanitizeSpeechText(raw).trim()
   if (cleaned.length === 0) {
@@ -117,7 +102,6 @@ export interface SimulatedLearner {
   next(history: readonly SimulatedTurnMessage[], turnIndex: number): Promise<string>
 }
 
-/** Create a simulated workplace learner backed by an injected `CompletionProvider`. */
 export function createSimulatedLearner(options: CreateSimulatedLearnerOptions): SimulatedLearner {
   const { provider, taskId, profile, scenario, locale, personaDisplayName, personaRole, seed } =
     options

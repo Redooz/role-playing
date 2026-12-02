@@ -1,16 +1,13 @@
 import { analyzeSpeechText } from '@rp/shared'
 import type { TranscriptRecord } from '@rp/session-core'
 
-/** Code-based plain-text reading for one trial (M2 D3b/D9). */
 export interface TrialSpeechMetrics {
-  /** Share of committed persona replies that are plain text. 1 is the only passing value. */
   readonly plainTextRate: number
   readonly emojiCount: number
   readonly markdownCount: number
   readonly emptyResponses: number
 }
 
-/** Read every committed persona reply in a transcript. */
 export function speechMetricsFromRecords(records: readonly TranscriptRecord[]): TrialSpeechMetrics {
   let replies = 0
   let clean = 0
