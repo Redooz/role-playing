@@ -2,7 +2,6 @@ import type {
   ClassCompositionFile,
   CompositionFile,
   CompositionSlice,
-  CompositionUnitKind,
   SimulatedCompositionFile,
   SimulatedProfileSlice,
 } from './composition-file.js'
@@ -71,7 +70,7 @@ export interface CompositionUnit {
  * a slice the task does not belong to.
  */
 export function resolveCompositionUnits(
-  unit: CompositionUnitKind,
+  unit: ClassCompositionFile['unit'],
   tasks: readonly CompositionTaskRecord[],
   labels: readonly CompositionLabelRecord[],
 ): CompositionUnit[] {
@@ -105,7 +104,7 @@ function labelsByTask(
 
 /** Append the units one matching golden record contributes for the chosen kind. */
 function collectRecordUnits(
-  unit: CompositionUnitKind,
+  unit: ClassCompositionFile['unit'],
   task: CompositionTaskRecord,
   record: CompositionLabelRecord,
   units: CompositionUnit[],

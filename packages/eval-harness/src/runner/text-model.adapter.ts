@@ -56,7 +56,7 @@ export function createCompletionProviderTextModel(
         ...(metadata === undefined ? {} : { metadata }),
       }
 
-      return stopOnAbort(provider.complete(completionRequest), completeOptions)
+      return stopOnAbort(provider.complete(completionRequest, completeOptions), completeOptions)
     },
     dispose() {
       return provider.dispose?.()
@@ -73,8 +73,8 @@ function mergeMetadata(
 }
 
 /**
- * The legacy provider port has no abort signal, so the adapter enforces it at
- * the boundary: once the driver cancels, no further chunk reaches it.
+ * Forward abort signals to the provider and also enforce them at the stream
+ * boundary so providers that ignore signals still stop yielding after cancel.
  */
 async function* stopOnAbort(
   chunks: AsyncIterable<{ readonly text: string; readonly done: boolean }>,
