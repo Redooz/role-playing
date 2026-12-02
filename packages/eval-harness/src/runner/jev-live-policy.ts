@@ -94,15 +94,11 @@ export function createJevCentralLivePolicy(
     input: PersonaPolicyInput<RoutingContext>,
   ): Promise<CentralOutcome> {
     const result = await runJevRoutingReplay(input.context, 'central_selection', options.judge, {
-      // The central path takes its speaker from the Choice, never the seed.
       seed: 0,
       deadlineMs,
     })
     if (!result.ok) {
       options.onFailure?.({ turnId: input.turnId, cause: result.cause })
-      // A failed call is incomplete, never a decline: the fallback would publish
-      // a deterministic answer the model never gave. Reject instead so the
-      // driver records `policy_failed` and the turn stays visibly incomplete.
       throw new Error(`jev-central failed on ${input.turnId}: ${result.error}`)
     }
     const { outcome, declines } = result.decision
@@ -112,8 +108,6 @@ export function createJevCentralLivePolicy(
   }
 
   function outcomeFor(input: PersonaPolicyInput<RoutingContext>): Promise<CentralOutcome> {
-    // Turns are sequential, so keeping only the current turn is enough to share
-    // one batch between its persona calls and to bound memory.
     if (cache?.turnId !== input.turnId) {
       cache = { turnId: input.turnId, outcome: decideFromModel(input) }
     }
@@ -122,7 +116,6 @@ export function createJevCentralLivePolicy(
 
   return {
     async decide(input) {
-      // Interjection has no move-contract semantics; the fallback owns it.
       if (input.action !== 'speak') return options.fallback.decide(input)
       const outcome = await outcomeFor(input)
       const reason = outcome.declines.find((entry) => entry.personaId === input.personaId)?.reason

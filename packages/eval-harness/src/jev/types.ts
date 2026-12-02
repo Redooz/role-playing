@@ -167,8 +167,6 @@ export interface JevJudgmentFailure {
   readonly questionId: string
   readonly error: JevError
   readonly cache: JevCacheStatus
-  // Deliberately no distribution, label, score, or zero: a failure cannot be
-  // mistaken for a negative judgment.
 }
 
 export type JevResult = JevJudgmentSuccess | JevJudgmentFailure

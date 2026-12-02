@@ -202,7 +202,6 @@ describe('createV1NaturalnessGrader', () => {
     expect(calls).toHaveLength(5)
     expect(calls.every((call) => call.metadata.graderVersion === JEV_GRADER_VERSION)).toBe(true)
 
-    // Minimal per-question state isolation checks
     const byAxis = new Map(calls.map((c) => [c.metadata.id.split('-').at(-1)!, c.state]))
     expect(Object.keys(byAxis.get('opening.scenario_fit')!)).toStrictEqual([
       'scenario',
@@ -244,7 +243,7 @@ describe('createV1NaturalnessGrader', () => {
 
     const details = await grader.details!({ manifest: {} as never, trials: [] })
     expect(details).toHaveLength(5)
-    expect(calls).toHaveLength(5) // details() uses cached details without re-calling Jev
+    expect(calls).toHaveLength(5)
     expect(details[0]).toMatchObject({
       trialId: '0:en:en-deadline-coop',
       axis: 'opening.scenario_fit',

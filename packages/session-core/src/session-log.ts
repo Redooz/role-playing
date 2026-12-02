@@ -192,9 +192,6 @@ export function parseSessionLog(text: string): ParsedSessionLog {
     records.push(parseRecord(parsedLine, index + 1))
   }
 
-  // The writer stamps `runId = sessionId` and a contiguous `seq` starting at 0.
-  // Re-checking both on read is free here and makes a lost interior record or a
-  // concatenated log fail instead of replaying as a clean session.
   for (const [position, record] of records.entries()) {
     if (record.runId !== header.sessionId) {
       throw new SessionLogFormatError(

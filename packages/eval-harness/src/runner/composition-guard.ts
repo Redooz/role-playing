@@ -184,8 +184,6 @@ async function readComposition(path: string): Promise<unknown> {
   }
 
   try {
-    // `Buffer#toString()` decodes UTF-8 by default. Reading a Buffer avoids an
-    // encoding literal at the call site, so the decode has one obvious form.
     return JSON.parse(bytes.toString()) as unknown
   } catch (error) {
     throw new HarnessConfigError(`composition ${path} is not valid JSON: ${errorMessage(error)}`)

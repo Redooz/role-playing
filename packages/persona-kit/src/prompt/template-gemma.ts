@@ -76,7 +76,6 @@ export function renderGemmaPacks(input: GemmaPromptInput): GemmaPromptPacks {
       ? [
           '',
           'FIRST TURN',
-          // The scenario owns the opening topic; the persona never supplies it.
           scenario.opening.opensWith,
           `Situation: ${sentence(scenario.opening.situation)}`,
           ...(persona.greeting.requiredDisclosure === undefined

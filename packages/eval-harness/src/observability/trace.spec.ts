@@ -105,7 +105,6 @@ describe('buildTrace', () => {
     expect(item?.output.status).toBe('completed')
     expect(item?.output.finalText).toBe(task.content.turns.at(-1)?.text)
 
-    // First persona turn has no prior messages; the last has four.
     const inputSizes = generations.map((span) =>
       Array.isArray(span.input) ? span.input.length : -1,
     )

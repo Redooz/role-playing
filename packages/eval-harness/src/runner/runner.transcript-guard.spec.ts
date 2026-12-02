@@ -182,16 +182,12 @@ describe('executeRun §2.1 transcript guard', () => {
       ),
     )
 
-    // A §2.1 violation is a configuration error: the run aborts instead of
-    // recording a failed trial, so no result is produced and the provider is
-    // never reached.
     expect(producer.calls).toBe(1)
   })
 
   it('counts a guard violation in the metrics and fails the guard_clean invariant', async () => {
     const built = await runFabricated([
       record(0, 'turn.granted', GRANT_A, 'contentFree'),
-      // A second grant while the first is still current: §3.2 grant_conflict.
       record(1, 'turn.granted', GRANT_B, 'contentFree'),
     ])
     const { result } = built.execution
@@ -243,7 +239,6 @@ describe('executeRun §2.1 transcript guard', () => {
   it('fails the content-class invariant when one record carries the wrong class', async () => {
     const built = await runFabricated([
       record(0, 'turn.granted', GRANT_A, 'contentFree'),
-      // `session.started` is operational, so `restricted` is the wrong class.
       record(1, 'session.started', SESSION_STARTED, 'restricted'),
     ])
     const { result } = built.execution

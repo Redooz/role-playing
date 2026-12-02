@@ -48,8 +48,6 @@ export function createFakeClockDispatchWorkload(
     beforeEach() {
       clock = new FakeClock()
       for (let index = 0; index < sleeperCount; index += 1) {
-        // Sleepers are consumed by the timed advance; retaining the promises is
-        // unnecessary and would only add bookkeeping outside what we measure.
         void clock.sleep(1 + (index % 50))
       }
     },
@@ -91,7 +89,6 @@ export function createEventSerializationWorkload(): SyncWorkload {
   return {
     name: 'event serialization',
     run() {
-      // `void` keeps the result out of the report while still forcing the call.
       void canonicalJson(record)
     },
   }

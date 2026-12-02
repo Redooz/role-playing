@@ -145,8 +145,6 @@ export function createLiveKitInferenceTextModel(
       request: TextModelRequest,
       completeOptions?: TextModelCompleteOptions,
     ): AsyncIterable<TextModelChunk> {
-      // A fresh token per request costs one HMAC; a stale token would fail the
-      // whole trial after ten minutes.
       const accessToken = createLiveKitInferenceAccessToken({
         apiKey: options.apiKey,
         apiSecret: options.apiSecret,

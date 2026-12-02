@@ -433,9 +433,7 @@ describe('persona prompt builder', () => {
     expect(harmony.sessionSystemPrompt).not.toContain('Use region-neutral English.')
     expect(gemma.sessionSystemPrompt).toContain('Locale: en-AU.')
     expect(gemma.sessionSystemPrompt).not.toContain('Use region-neutral English.')
-    // Only the two base-language bullets remain; an unknown locale invents none.
     expect(harmony.greetingPack.match(/^- /gm)).toHaveLength(2)
-    // Gemma adds five HOW TO REPLY bullets on top of the language bullets.
     expect(gemma.greetingPack.match(/^- /gm)).toHaveLength(7)
   })
 

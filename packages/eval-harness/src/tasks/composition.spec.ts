@@ -200,8 +200,6 @@ describe('composition rules in the tree walker', () => {
         routingDecision('routing-speak-1'),
       [taskPath('en', 'silence', ROUTING_DATASET, ROUTING_VERSION)]:
         routingDecision('routing-silence-1'),
-      // A French task with no label: the composition must not borrow the English
-      // units to satisfy the French slice.
       [taskPath('fr', 'task', ROUTING_DATASET, ROUTING_VERSION)]: taskEntry({
         id: 'fr-task',
         lang: 'fr',

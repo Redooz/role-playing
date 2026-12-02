@@ -195,7 +195,6 @@ export const scenarioVariantSchema = z
     for (const [index, objective] of variant.objectives.entries()) {
       const scoped = objective.personaIds
       if (scoped === undefined) {
-        // An unscoped objective applies to every persona in the variant.
         for (const personaId of personaIds) covered.add(personaId)
         continue
       }

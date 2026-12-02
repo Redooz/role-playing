@@ -224,7 +224,6 @@ describe('turn arbiter behind the multi-persona driver', () => {
     const peer = scriptedModel(['I can take it.'])
     const policy: PersonaTurnPolicy<RoutingContext> = {
       decide(input) {
-        // Both ask, so the failed holder has a legal replacement.
         const request: TurnRequest = {
           turnId: input.turnId,
           personaId: input.personaId,
@@ -280,8 +279,6 @@ describe('turn arbiter behind the multi-persona driver', () => {
       narrow,
     )
 
-    // The policy timer resolves on the wall clock; move the session clock past
-    // the window first so the failure reports at or after the deadline.
     const advance = setTimeout(() => clock.advance(100), 2)
     await driver.send('Sam?')
     clearTimeout(advance)
@@ -396,7 +393,6 @@ describe('turn arbiter behind the multi-persona driver', () => {
             },
           }
         }
-        // The peer asks to speak too, so it stays eligible to interject later.
         return {
           kind: 'request',
           request: {

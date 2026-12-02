@@ -437,8 +437,6 @@ describe('observe', () => {
       metadata: { atMs: 20 },
     })
     expect(spanEvent.options?.['asType']).toBe('event')
-    // The plan nests an event inside its span, so the event's parent is the
-    // span itself rather than the root.
     expect(spanEvent.options?.['parentSpanContext']).toStrictEqual(
       personaTurn.observation.otelSpan.spanContext(),
     )

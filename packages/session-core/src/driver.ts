@@ -293,12 +293,9 @@ class TextSessionDriver<
     if (this.#closed) throw new SessionClosedError()
     if (text.trim() === '') throw new SessionDriverError('an utterance must not be empty')
 
-    // A new utterance supersedes an in-flight reply: one writer at a time.
     if (this.#active !== undefined) await this.interrupt()
     if (this.#closed) throw new SessionClosedError()
 
-    // The next reply must not wait for a background decision from the previous
-    // turn. Drop the stale update; the new turn uses the state it already has.
     this.#director?.dropStale()
 
     this.#emit('user.utterance.committed', { text })
@@ -355,15 +352,9 @@ class TextSessionDriver<
     const overflow = this.#messages.length - this.#maxHistoryMessages
     if (overflow <= 0) return
 
-    // The greeting is the first assistant turn and is part of the session's
-    // identity; trimming starts after it so a long conversation cannot drop it.
     const protectedCount = this.#greetingCommitted ? 1 : 0
     this.#messages.splice(protectedCount, overflow)
 
-    // Keep the retained context starting with a user turn after the greeting.
-    // Chat-completions APIs accept an assistant-first history, but a
-    // user/assistant pair is clearer and avoids dropping the user turn that the
-    // assistant reply answers.
     while (this.#messages[protectedCount]?.role === 'assistant') {
       this.#messages.splice(protectedCount, 1)
     }
@@ -429,9 +420,6 @@ class TextSessionDriver<
         )
         [Symbol.asyncIterator]()
 
-      // A grant is a real deadline, not only a boundary check. The timer ends a
-      // silent provider; the abort promise ends an in-flight read when the caller
-      // interrupts, even if the provider ignores the abort signal.
       const remainingMs = Math.max(0, turn.expiresAtMs - this.#clock.now())
       const deadline = new Promise<'deadline'>((resolve) => {
         deadlineTimer = setTimeout(() => resolve('deadline'), remainingMs)
@@ -450,8 +438,6 @@ class TextSessionDriver<
           break
         }
         if (this.#clock.now() >= turn.expiresAtMs) {
-          // A simulated-clock expiry must stop the provider exactly like the
-          // deadline timer does; a provider may listen only to the signal.
           controller.abort()
           outcome = 'timeout'
           break
@@ -481,7 +467,6 @@ class TextSessionDriver<
           break
         }
         if (sawDone) {
-          // The provider kept streaming after its final chunk.
           outcome = 'provider_failure'
           failureDetail = 'provider yielded a chunk after the final chunk'
           break
@@ -506,15 +491,12 @@ class TextSessionDriver<
       }
 
       if (outcome === 'committed' && controller.signal.aborted) {
-        // The interrupt landed while the provider was closing its stream.
         outcome = 'interrupted'
       } else if (outcome === 'committed' && !sawDone) {
         outcome = 'provider_failure'
         failureDetail = 'stream ended without a final chunk'
       }
     } catch (error) {
-      // A failed model call is not a "no": it is an interrupted reply, never a
-      // fabricated or empty committed one. The caller decides whether to retry.
       if (controller.signal.aborted) {
         outcome = 'interrupted'
       } else {
@@ -527,9 +509,7 @@ class TextSessionDriver<
       const close = (async () => {
         try {
           await closeIterator?.return?.()
-        } catch {
-          // A failing close after a failed stream must not mask the outcome.
-        }
+        } catch {}
       })()
       await settleWithin(close, MAX_ITERATOR_CLOSE_MS)
     }
@@ -549,7 +529,6 @@ class TextSessionDriver<
 
       this.#learnerTurns += 1
       if (this.#director.closingTurnDelivered()) {
-        // The closing direction was delivered on this turn; end cleanly.
         this.#completeNaturally()
         return
       }
@@ -557,8 +536,6 @@ class TextSessionDriver<
       return
     }
 
-    // Partial output is preserved as context and marked interrupted (§2.1), so
-    // the next turn can see what was already said.
     if (text.length > 0) this.#appendMessage({ role: 'assistant', content: text })
 
     const reason =

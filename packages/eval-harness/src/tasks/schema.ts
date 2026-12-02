@@ -209,8 +209,6 @@ export const taskEntrySchema = z
   })
   .superRefine((task, ctx) => {
     if (task.locale !== undefined) {
-      // The field rule reports a malformed tag. Do not call Intl.Locale on it
-      // here: safeParse must return an invalid result, never throw a RangeError.
       const canonical = tryCanonicalizeLocale(task.locale)
       if (canonical !== undefined && baseLanguageOfLocale(canonical) !== task.lang) {
         ctx.addIssue({

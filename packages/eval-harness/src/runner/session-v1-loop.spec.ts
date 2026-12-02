@@ -266,7 +266,6 @@ describe('runSimulatedTurnLoop & computeSinglePersonaDiagnostics', () => {
       }),
     ).resolves.toBeUndefined()
 
-    // drainPostLoopDirector honors deadlineMs > 2500 (uses fake timers)
     vi.useFakeTimers()
     try {
       const slowWaitState = createSessionWaitState()
@@ -292,7 +291,6 @@ describe('runSimulatedTurnLoop & computeSinglePersonaDiagnostics', () => {
       vi.useRealTimers()
     }
 
-    // runSimulatedTurnLoop combines trialSeed with simulated.seed via XOR and stops cleanly on cancelled response
     const observedSeeds: string[] = []
     let sendCalls = 0
     const xorCommitted = await runSimulatedTurnLoop({

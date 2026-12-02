@@ -87,7 +87,6 @@ describe('CompletionProvider → TextModelPort adapter', () => {
 
     expect(requests).toHaveLength(1)
     expect(requests[0]?.messages).toEqual([{ role: 'user', content: 'bonjour' }])
-    // The request's own labels win on a clash, so the driver's language is kept.
     expect(requests[0]?.metadata).toEqual({ taskId: 'task-1', lang: 'en' })
   })
 
@@ -130,7 +129,7 @@ describe('CompletionProvider → TextModelPort adapter', () => {
     for await (const _chunk of model.complete({
       messages: [{ role: 'assistant', content: 'hello' }],
     })) {
-      // drain
+      continue
     }
 
     expect(requests).toStrictEqual([
@@ -160,7 +159,7 @@ describe('CompletionProvider → TextModelPort adapter', () => {
     for await (const _chunk of model.complete({
       messages: [{ role: 'user', content: 'hello' }],
     })) {
-      // drain
+      continue
     }
 
     expect(requests[0]?.metadata).toStrictEqual({ taskId: 'task-1' })
@@ -182,7 +181,7 @@ describe('CompletionProvider → TextModelPort adapter', () => {
       messages: [{ role: 'user', content: 'hello' }],
       metadata: { lang: 'en' },
     })) {
-      // drain
+      continue
     }
 
     expect(requests[0]?.metadata).toStrictEqual({ lang: 'en' })
@@ -207,7 +206,7 @@ describe('CompletionProvider → TextModelPort adapter', () => {
       messages: [{ role: 'user', content: 'hello' }],
       metadata: { lang: 'en', locale: 'en-GB' },
     })) {
-      // drain
+      continue
     }
 
     expect(requests[0]?.metadata).toStrictEqual({

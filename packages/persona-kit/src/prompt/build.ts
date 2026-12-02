@@ -98,7 +98,6 @@ export function buildPersonaPrompt(options: BuildPersonaPromptOptions): BuiltPer
   const style = options.style ?? DEFAULT_PROMPT_STYLE
   const promptVersion = options.promptVersion ?? promptVersionForStyle(style)
 
-  // Both lookups are hard failures. A missing locale must never fall back.
   let persona: ReturnType<typeof personaVariant>
   try {
     persona = personaVariant(options.persona, options.locale)
@@ -113,10 +112,6 @@ export function buildPersonaPrompt(options: BuildPersonaPromptOptions): BuiltPer
       `scenario "${options.scenario.id}" does not include persona "${options.persona.id}"`,
     )
   }
-  // A non-opening persona has session instructions but no greeting pack. This
-  // changes no existing M2 render: every M2 scenario has one persona and that
-  // persona opens. The prompt version therefore stays put until an existing
-  // accepted render changes.
   const opens = scenario.opening.personaId === options.persona.id
 
   let greetingPack: string
@@ -136,8 +131,6 @@ export function buildPersonaPrompt(options: BuildPersonaPromptOptions): BuiltPer
     })
     greetingPack = packs.greetingPack
     sessionPack = packs.sessionPack
-    // No Harmony header: Gemma guidance puts the instructions directly in the
-    // first user turn and has no analysis/commentary/final channel vocabulary.
     greetingSystemPrompt = greetingPack
     sessionSystemPrompt = `${greetingSystemPrompt}\n\n${sessionPack}`
   } else {

@@ -44,9 +44,7 @@ class BaggageSpanProcessor implements SpanProcessor {
     }
   }
 
-  onEnd(): void {
-    // nothing to do
-  }
+  onEnd(): void {}
 
   shutdown(): Promise<void> {
     return Promise.resolve()
@@ -186,8 +184,6 @@ class LangfuseObserver implements EvaluationObserver {
         observation.end(at(span.endMs))
         spanById.set(span.id, observation)
 
-        // The plan nests an event inside its span, so the event's parent is the
-        // span itself, not the span's parent.
         const spanContext = observation.otelSpan.spanContext()
         for (const event of span.events) {
           startObservation(
@@ -232,10 +228,6 @@ class LangfuseObserver implements EvaluationObserver {
 /** Build the Langfuse observer and start the OpenTelemetry SDK. */
 export async function createLangfuseObserver(config: ObserverConfig): Promise<EvaluationObserver> {
   const sdk = new NodeSDK({
-    // A minimal resource keeps host, PID and command line out of the trace
-    // metadata; only the service identity is useful for review. Automatic
-    // detection must stay off or NodeSDK merges the host/process detectors
-    // back into this resource.
     resource: resourceFromAttributes({ 'service.name': 'role-playing-evals' }),
     autoDetectResources: false,
     spanProcessors: [
@@ -245,7 +237,6 @@ export async function createLangfuseObserver(config: ObserverConfig): Promise<Ev
         secretKey: config.secretKey,
         baseUrl: config.baseUrl,
         environment: 'experiment',
-        // Batched export; `shutdown()` flushes the queue before the CLI exits.
         exportMode: 'batched',
       }),
     ],

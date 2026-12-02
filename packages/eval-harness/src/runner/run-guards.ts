@@ -119,9 +119,6 @@ export function createProviderFactory(
     }
     return buildCannedEntriesForTask(task)
   })
-  // Validate the recorded bundle once, before any trial runs. A bad bundle is a
-  // configuration error, not a failed trial. Each trial still gets a fresh
-  // provider instance.
   createCannedProvider(entries, manifest.provider.label)
   return () => createCannedProvider(entries, manifest.provider.label)
 }

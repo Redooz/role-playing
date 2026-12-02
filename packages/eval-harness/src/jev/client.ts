@@ -144,13 +144,9 @@ export function createJevClient(options: JevClientOptions): JevClient {
               hit: true,
               stored: false,
             })
-          } catch {
-            // A corrupt or stale entry is a miss, not a judgment and not a failure.
-          }
+          } catch {}
         }
-      } catch {
-        // The cache is best-effort; a cache problem must not change the verdict.
-      }
+      } catch {}
     }
 
     const serializedRequest = serializeRequest(request)
@@ -199,9 +195,7 @@ export function createJevClient(options: JevClientOptions): JevClient {
       try {
         await cache.write(cacheKey, raw)
         stored = true
-      } catch {
-        // A failed cache write does not invalidate a successful judgment.
-      }
+      } catch {}
     }
 
     return batchSuccess(judgment, request, parsedAnswer, raw, {

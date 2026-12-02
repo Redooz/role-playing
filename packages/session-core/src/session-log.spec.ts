@@ -129,7 +129,7 @@ describe('session log', () => {
             ...record,
             schemaVersion: '2.0.0',
             kind: 'persona.response.chunk',
-            payload: { grantId: 'grant-1', text: 'hi' }, // v2 dropped `sequence`
+            payload: { grantId: 'grant-1', text: 'hi' },
             contentClass: 'restricted' as const,
           }
         : record,

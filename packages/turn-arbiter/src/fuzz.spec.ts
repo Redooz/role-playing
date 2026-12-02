@@ -473,7 +473,6 @@ describe('turn arbiter targeted families', () => {
       expect(runArbiter(closed.state, input)).toEqual({ state: closed.state, effects: [] })
     }
 
-    // A fresh session starts from the initial state, not from the ended one.
     const fresh = runArbiter(INITIAL_ARBITER_STATE, makeCommitted({ turnId: 'turn-9', nowMs: 0 }))
     expect(fresh.state.phase).toBe('window_open')
     expect(fresh.state.counters.grantsIssued).toBe(0)

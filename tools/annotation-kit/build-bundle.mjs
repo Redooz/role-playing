@@ -155,7 +155,6 @@ for (const [lang, queue] of Object.entries(QUEUES)) {
         'utf8',
       ),
     )
-    // Deliberately omit run id, model, automated scores and grades: blind labelling.
     rows.push({
       traceId: item.objectId,
       itemId: item.id,

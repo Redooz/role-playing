@@ -245,8 +245,6 @@ async function* pacedStream(
       }
       return
     } catch (error) {
-      // Retry only a request that failed before producing text. A mid-stream
-      // failure must not replay a prefix and duplicate the reply.
       if (yieldedAny || !isRetryable(error) || attempt >= MAX_RETRIES) throw error
       const backoff = pace.retryBackoffMs[attempt] ?? pace.retryBackoffMs.at(-1) ?? 10_000
       await delay(backoff, options?.signal)

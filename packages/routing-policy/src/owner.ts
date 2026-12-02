@@ -45,9 +45,6 @@ function declaredPair(
   personaIds: readonly string[],
   utterance: string,
 ): OwnerSelection {
-  // Every matched claim contributes its ids to `personaIds`. With exactly two
-  // matched personas, a claim that declares two owners therefore declares the
-  // same pair; a one-owner claim is a subset and never a pair.
   const pair =
     personaIds.length === 2
       ? matchedOwners(context, utterance).find((owner) => owner.personaIds.length === 2)

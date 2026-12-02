@@ -115,7 +115,6 @@ describe('plain-text speech policy', () => {
       expect(sanitizeSpeechText(input)).toBe(expected)
     }
 
-    // A marker that is not at the start of a line is prose, not Markdown.
     for (const prose of ['abc# title', 'abc> quote', 'abc- item', 'abc. item']) {
       expect(sanitizeSpeechText(prose)).toBe(prose)
     }
@@ -150,7 +149,6 @@ describe('plain-text speech policy', () => {
       expect(sanitizeSpeechText(row)).toBe(row)
       expect(countMarkdown(row)).toBe(0)
     }
-    // Two separator cells without outer pipes still count as one delimiter row.
     expect(countMarkdown('--- | --- | ---')).toBe(1)
   })
 
@@ -181,13 +179,9 @@ describe('plain-text speech policy', () => {
   })
 
   it('handles keycaps without a variation selector and ZWJ boundaries', () => {
-    // A keycap does not need U+FE0F before the enclosing keycap.
     expect(sanitizeSpeechText('1\u20E3')).toBe('')
     expect(countEmoji('1\u20E3')).toBe(1)
-    // A joiner followed by a non-pictograph ends the emoji cluster, so only the
-    // joiner is residue and the following text survives.
     expect(sanitizeSpeechText('😀\u200Dx')).toBe('x')
-    // A skin-tone modifier after a ZWJ is not itself an emoji base.
     expect(sanitizeSpeechText('😀\u200D🏽')).toBe('🏽')
   })
 
@@ -210,7 +204,6 @@ describe('plain-text speech policy', () => {
     for (const [input, expected] of cases) {
       expect(sanitizeSpeechText(input)).toBe(expected)
     }
-    // Underscores inside identifiers are not emphasis.
     expect(sanitizeSpeechText('snake_case_name')).toBe('snake_case_name')
     expect(sanitizeSpeechText('a*b*c')).toBe('a*b*c')
   })
@@ -309,8 +302,6 @@ describe('streaming speech filter', () => {
     const filter = new SpeechTextFilter()
     const text = `End. ${'word '.repeat(80)}`
     const first = filter.push(text)
-    // A boundary before the buffer limit wins; the length fallback only fires
-    // when the buffer has no boundary at all.
     expect(first).toBe('End.')
     expect(first + filter.flush()).toBe(sanitizeSpeechText(text))
   })

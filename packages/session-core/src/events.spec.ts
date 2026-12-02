@@ -68,7 +68,6 @@ const payloadCases = {
       },
     },
     bad: {
-      // interject without targetGrantId violates §3.4/§3.2.
       request: {
         turnId: TURN_ID,
         personaId: PERSONA_ID,

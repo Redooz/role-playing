@@ -125,14 +125,6 @@ export const transcriptRecordSchema = transcriptRecordBaseSchema.superRefine((re
     }
   }
 
-  // Privacy guard at parse/emit time: a text-bearing event may never be
-  // classified as public, and an operational event may not claim to be
-  // restricted or public. This makes the M0 `contentClassValid` check
-  // structural instead of advisory.
-  //
-  // The rule entered at 1.1.0. Applying it to 1.0.0 records would make a minor
-  // bump break old logs, so legacy records stay readable; every new producer
-  // writes a current version and is checked.
   if (isTranscriptSchemaAtLeast(record.schemaVersion, CONTENT_CLASS_RULE_SINCE)) {
     if (isSessionEventName(record.kind)) {
       const expected = expectedContentClass(record.kind)

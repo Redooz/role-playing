@@ -2,6 +2,7 @@ import js from '@eslint/js'
 import prettier from 'eslint-config-prettier'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { noCommentsPlugin } from './scripts/eslint-no-comments.mjs'
 
 export default tseslint.config(
   {
@@ -23,18 +24,23 @@ export default tseslint.config(
     languageOptions: {
       globals: { ...globals.node },
     },
+    plugins: {
+      'no-comments': noCommentsPlugin,
+    },
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-comments/no-comments': [
+        'error',
+        { ratchetPath: 'scripts/comment-ratchet.json', rootDir: import.meta.dirname },
+      ],
     },
   },
   {
-    // Behaviour-bearing packages: the same surface the mutation floor protects.
-    // A module that outgrows this budget usually owns more than one transition
-    // family; split it rather than exempting it.
     files: [
       'packages/shared/src/**/*.ts',
       'packages/session-core/src/**/*.ts',

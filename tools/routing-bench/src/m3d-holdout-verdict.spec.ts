@@ -104,8 +104,6 @@ describe('armVerdict', () => {
   })
 
   it('reports the incumbent floor when the target floor passed', () => {
-    // Both real floors sit above the incumbent, so this branch needs a target
-    // whose floor is lower than its incumbent reading.
     const verdict = armVerdict(withRates(0.83, 0.9), {
       ...targets,
       speakFloor: 0.7,

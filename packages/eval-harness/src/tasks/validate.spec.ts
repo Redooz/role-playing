@@ -71,9 +71,6 @@ describe('validateTaskTree', () => {
   })
 
   it('scopes the split rule per dataset, version, and language', async () => {
-    // A second version of the primary dataset needs its own composition and a
-    // two-sided label pair, so the same-dataset/different-version dimension stays
-    // covered; the other extra pair is a grandfathered same-version dataset.
     const v2Task: TaskEntry = {
       ...multiPersonaTask(),
       split: 'holdout',
@@ -91,13 +88,11 @@ describe('validateTaskTree', () => {
         speakerId: 'shared-speaker',
         split: 'holdout',
       }),
-      // Same version as the primary pair, different dataset: a version-only key leaks.
       [taskPath('en', 'session-hold', 'synthetic-workplace-session', 'v1')]: taskEntry({
         id: 'session-1',
         speakerId: 'shared-speaker',
         split: 'holdout',
       }),
-      // Same dataset as the primary pair, different version: a dataset-only key leaks.
       [taskPath('en', 'v2-hold', 'synthetic-workplace', 'v2')]: v2Task,
       [goldenPath('en', 'v2-hold', 'v2')]: goldenEntry({
         id: 'golden-v2-hold',

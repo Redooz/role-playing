@@ -193,8 +193,6 @@ describe('file-backed session log', () => {
       /closed after a failed write/,
     )
 
-    // The cut-off line is the final line, so the reader reports truncation
-    // instead of an interior malformed line that every later read rejects.
     const stored = parseSessionLog(await readFile(path, 'utf8'))
     expect(stored.truncated).toBe(true)
     expect(stored.records).toHaveLength(0)

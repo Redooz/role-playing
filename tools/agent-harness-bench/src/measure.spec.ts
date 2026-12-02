@@ -16,7 +16,6 @@ describe('measureSync', () => {
       { warmupIterations: 2, now: () => tick++ },
     )
 
-    // 2 warmup + 3 measured runs; each measured span is one injected tick.
     expect(calls).toHaveLength(5)
     expect(report.workload).toBe('demo')
     expect(report.iterations).toBe(3)
@@ -105,7 +104,6 @@ describe('measureAsync', () => {
     await expect(measureAsync('bad', 0, async () => undefined)).rejects.toThrow(RangeError)
   })
 })
-// draft additions for measure.spec.ts
 
 describe('measureSync sample accounting', () => {
   it('reports the exact measured spans from an injected clock', () => {

@@ -145,7 +145,6 @@ describe('createDirectorFactory', () => {
 
     expect(factory({ ...sessionTask(), mode: 'replay' } as TaskEntry)).toBeUndefined()
     expect(factory(sessionTask({ personaIds: ['manager', 'peer'] }))).toBeUndefined()
-    // post-demo-handover has no phases? Or standup-scope-change? Let's test no-phase task if applicable:
     const flatTask = sessionTask({ scenarioId: 'standup-scope-change' })
     expect(factory(flatTask)).toBeUndefined()
   })

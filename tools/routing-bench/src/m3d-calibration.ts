@@ -145,7 +145,6 @@ function parseReferences(
 export function parseOptions(argv: readonly string[]): CalibrationOptions {
   const split = parseSplit(argv)
   const langs = parseLangs(argv, split)
-  // The frozen selection rule needs both languages; one alone cannot pass it.
   if (
     split === 'holdout' &&
     (langs.length !== 2 || !langs.includes('en') || !langs.includes('fr'))
@@ -224,8 +223,6 @@ function requiredApiKey(): string {
 }
 
 function comparisonArms(options: CalibrationOptions): RoutingComparisonArm[] {
-  // No cache: the comparison reports latency and cost, so every call must be
-  // live. A cached answer would report near-zero latency and no spend.
   const judge = createJevRoutingJudge(createJevClient({ apiKey: requiredApiKey(), cache: false }))
   const arm = (armId: string, config: RoutingArm): RoutingComparisonArm => ({
     armId,

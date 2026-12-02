@@ -276,9 +276,7 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
           framesReceived += 1
         }
       })().catch(() => undefined)
-    } catch {
-      // A stream that cannot attach shows up as framesReceived === 0.
-    }
+    } catch {}
   })
 
   try {
@@ -345,21 +343,15 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
   for (const reader of readers) {
     try {
       await withTimeout(reader.cancel(), 2000, 'reader cancel')
-    } catch {
-      // Cancelling a closed stream is fine.
-    }
+    } catch {}
   }
   try {
     await withTimeout(track.close(), 5000, 'track.close')
-  } catch {
-    // Closing an already-closed track is not a soak failure.
-  }
+  } catch {}
   for (const room of [publisher, subscriber]) {
     try {
       await withTimeout(room.disconnect(), 5000, 'room.disconnect')
-    } catch {
-      // A failed disconnect is recorded through the room events instead.
-    }
+    } catch {}
   }
   const lastDisposeMs = Math.round(performance.now() - disposeStarted)
   samples.push(takeSample(startedAt))
@@ -448,7 +440,6 @@ async function main(): Promise<void> {
 
   const onSignal = (): void => {
     if (stopRequested) {
-      // Second signal: give up writing cleanly and leave.
       process.exit(130)
     }
     stopRequested = true
@@ -480,12 +471,9 @@ async function main(): Promise<void> {
   console.log(summarize(report))
   console.log(`\nraw metrics: ${path}`)
 
-  // Release the rtc FFI so the process can exit after an interrupted run.
   try {
     await dispose()
-  } catch {
-    // Nothing left to release.
-  }
+  } catch {}
 }
 
 await main()

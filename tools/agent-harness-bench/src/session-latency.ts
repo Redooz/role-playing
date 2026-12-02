@@ -98,7 +98,6 @@ export async function measureSessionLatency(
   const failures: TurnFailure[] = []
 
   for (let sessionIndex = 0; sessionIndex < options.sessions; sessionIndex += 1) {
-    // Pace between sessions outside the measured session-start window.
     if (sessionIndex > 0 && throttleMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, throttleMs))
     }
@@ -126,8 +125,6 @@ export async function measureSessionLatency(
 
         switch (event.type) {
           case 'turn.granted':
-            // The driver tags the model request with this turn id; the timing
-            // carries the same id, so a late entry cannot be attributed by index.
             pendingRequestId = event.payload.grant.turnId
             break
           case 'persona.response.chunk':
@@ -162,8 +159,6 @@ export async function measureSessionLatency(
         }
       }
     })()
-    // Attach the outcome handler now: a crash must not become an unhandled
-    // rejection while the turn loop is still waiting for its terminal event.
     let consumerError: unknown
     const consumerOutcome = consumer.then(
       () => undefined,
@@ -181,8 +176,6 @@ export async function measureSessionLatency(
         turnSettled = Promise.withResolvers<void>()
         turnState = { emptyCommit: false }
         pendingRequestId = undefined
-        // Align the turn clock with the provider clock: the utterance is
-        // committed synchronously inside send(), before the model request starts.
         pendingTurn = { sessionIndex, turnIndex: turn, utteranceAt: now() }
         const { status, error } = await sendWithTimeout(
           driver,
@@ -191,8 +184,6 @@ export async function measureSessionLatency(
         )
         if (error !== undefined) turnSettled.resolve()
 
-        // Bound this wait too: a driver that resolves send() without a terminal
-        // event must become a recorded failure, not a hung benchmark.
         const settled = await settleWithin(turnSettled.promise, turnTimeoutMs)
         if (!settled) {
           failures.push({
@@ -248,16 +239,12 @@ export async function measureSessionLatency(
         if (timing?.firstContentAt !== undefined) {
           const providerTtftMs = timing.firstContentAt - timing.requestStartedAt
           sample.providerTtftMs = providerTtftMs
-          // The two clocks are independently injectable; a negative value would
-          // mean they disagree, not that the driver took negative time.
           sample.localOverheadMs = Math.max(0, sample.ttftMs - providerTtftMs)
         }
         completedTurn = undefined
       }
     } finally {
       await settleWithin(driver.close(), turnTimeoutMs)
-      // A consumer crash is a measurement failure, not a teardown failure:
-      // surface it after teardown, so a failed dispose still runs.
       await settleWithin(consumerOutcome, turnTimeoutMs)
       await settleWithin(Promise.resolve(model.dispose?.()), turnTimeoutMs)
     }

@@ -63,9 +63,6 @@ export function createDetPersonaLivePolicy(): PersonaTurnPolicy<RoutingContext> 
       const decision = derivePersonaDecision(judgments)
 
       if (input.action === 'speak') {
-        // Deterministic judgments are 0/1, so `derivePersonaDecision` can only
-        // return request or decline here; `policyDecisionFor` rejects anything
-        // else instead of turning an uncertain call into a decline.
         return policyDecisionFor(decision, () =>
           deriveTurnRequest(context, persona, judgments, utterance),
         )

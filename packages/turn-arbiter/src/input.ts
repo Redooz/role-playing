@@ -68,8 +68,6 @@ const declinedSchema = z.strictObject({
   kind: z.literal('declined'),
   turnId: turnIdSchema,
   personaId: personaIdSchema,
-  // Keep the decline even when a transport sends an unknown reason; the event
-  // must not disappear and turn into a timeout.
   reason: personaDeclineReasonSchema.optional().catch(undefined),
   nowMs: z.number(),
 })

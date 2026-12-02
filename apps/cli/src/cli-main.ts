@@ -300,8 +300,6 @@ async function printReplay(
     `session ${replayed.header.sessionId} (${replayed.header.startedAt}, provider ${replayed.header.provider}, lang ${replayed.header.lang})`,
   )
 
-  // Chunks are the only evidence of a reply that crashed before a terminal
-  // event; keep them per grant and print what survived at the end.
   const partials = new Map<string, string>()
   const grantPersonas = new Map<string, string>()
   const prefix = (grantId: string): string => {

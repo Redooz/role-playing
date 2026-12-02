@@ -237,7 +237,6 @@ function rankingOf(armId: string, verdicts: readonly ArmVerdict[]): ArmRanking |
   )
   return {
     armId,
-    // `adoptable` implies both class rates are readable; `atLeast` is false for null.
     worstSpeakRate: Math.min(...verdicts.map((verdict) => verdict.speakRate as number)),
     worstSilenceRate: Math.min(...verdicts.map((verdict) => verdict.silenceRate as number)),
     costPerDecision: spend / completed,

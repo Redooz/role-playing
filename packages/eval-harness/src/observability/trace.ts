@@ -55,8 +55,6 @@ export function buildTrace(
   const modelLabel = task.mode === 'session' ? sessionProvider : REPLAY_PERSONA_MODEL
 
   const nextTurn = (role: 'user' | 'persona'): number => {
-    // Session tasks store no replay turns: the transcript is the source of
-    // truth, and turns alternate from the persona greeting onward.
     if (task.mode === 'session') {
       lastTurnIndex += 1
       return lastTurnIndex

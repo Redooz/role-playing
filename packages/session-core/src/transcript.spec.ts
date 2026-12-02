@@ -302,8 +302,6 @@ describe('parseTranscriptRecord', () => {
   })
 
   it('reports an incompatible version before a v2-shaped payload is called corrupt', () => {
-    // A breaking bump is exactly when the payload shape changed; the version
-    // error must win so the migration trigger fires.
     const v2Chunk = {
       ...record(0),
       schemaVersion: '2.0.0',

@@ -83,7 +83,6 @@ describe('deterministic replay harness', () => {
       .map((record) => (record.payload as { text: string }).text)
     expect(committedTexts).toEqual(personaTurns.map((turn) => turn.text))
 
-    // Streamed chunks concatenate back to the committed response, in order.
     const chunksByGrant = new Map<string, string>()
     for (const record of result.records) {
       if (record.kind !== 'persona.response.chunk') continue
@@ -321,7 +320,6 @@ describe('replay rejection paths', () => {
       now: () => base.now(),
       sleep: (ms: number) => base.sleep(ms),
       advance: async (ms: number): Promise<void> => {
-        // The response-start advance (40 ms) is the last step before streaming.
         if (ms === 40) controller.abort()
         await base.advance(ms)
       },
@@ -346,7 +344,6 @@ describe('replay rejection paths', () => {
     const silent: CompletionProvider = {
       kind: 'canned',
       label: 'silent-stream',
-      // No chunks at all: only the pre-stream abort check can notice the abort.
       complete() {
         return {
           [Symbol.asyncIterator]() {

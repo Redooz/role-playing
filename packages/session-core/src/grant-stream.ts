@@ -98,9 +98,6 @@ export async function streamGrant<Context>(
       )
       [Symbol.asyncIterator]()
 
-    // A grant is a real deadline, not only a boundary check. The timer ends a
-    // silent provider; the abort promise ends an in-flight read even when the
-    // provider ignores the abort signal.
     const remainingMs = Math.max(0, request.expiresAtMs - host.clock.now())
     const deadline = new Promise<'deadline'>((resolve) => {
       deadlineTimer = setTimeout(() => resolve('deadline'), remainingMs)
@@ -162,7 +159,6 @@ export async function streamGrant<Context>(
         text += chunk.text
 
         if (request.tracked) {
-          // The arbiter owns partial sequencing and the interject opportunity.
           await host.reduce({
             kind: 'partial',
             grantId: request.grantId,
@@ -196,9 +192,7 @@ export async function streamGrant<Context>(
     const close = (async () => {
       try {
         await closeIterator?.return?.()
-      } catch {
-        // A failing close after a failed stream must not mask the outcome.
-      }
+      } catch {}
     })()
     await settleWithin(close, MAX_ITERATOR_CLOSE_MS)
   }

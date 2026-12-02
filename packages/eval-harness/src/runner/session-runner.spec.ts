@@ -954,7 +954,6 @@ describe('simulated-user session loop with async Director', () => {
       }),
     ).rejects.toThrow()
 
-    // Outer abort while a persona reply is pending interrupts the driver and settles promptly.
     const personaAbortController = new AbortController()
     let personaAborted = false
     await expect(
@@ -989,7 +988,6 @@ describe('simulated-user session loop with async Director', () => {
     ).rejects.toThrow()
     expect(personaAborted).toBe(true)
 
-    // persona.response.cancelled stops runSimulatedTurnLoop immediately with 0 subsequent learner calls.
     let failPersonaCall = 0
     let learnerCallsAfterGreetingFail = 0
     await expect(

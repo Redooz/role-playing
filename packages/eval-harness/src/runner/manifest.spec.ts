@@ -237,10 +237,6 @@ describe('multi-persona registration', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Field-level schema rules
-// ---------------------------------------------------------------------------
-
 interface RawIssueLike {
   readonly code?: string
   readonly path: readonly PropertyKey[]
@@ -1185,10 +1181,6 @@ describe('director and simulatedUser registration fields', () => {
     expect(pathsOf(simulatedUserRegistrationSchema, { model: 'm', extra: true })).toContain('')
   })
 })
-
-// ---------------------------------------------------------------------------
-// Whole-manifest fields, refinements, and issue rendering
-// ---------------------------------------------------------------------------
 
 describe('manifest version and cross-field refinements', () => {
   it('pins the schema version', () => {

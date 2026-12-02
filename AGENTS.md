@@ -30,12 +30,15 @@ in V2). Do not invent commands, folders or build steps that do not exist.
 
 - Read `docs/plans/architecture-plan-v6.md` and the current milestone plan
   (`docs/plans/v1-plan-natural-1on1-director.md`) before changing behaviour.
-  `docs/` is git-ignored on purpose; never add it back to git.
+  `docs/` (including `docs/plans/` and `docs/adr/`) is git-ignored on purpose;
+  never add it back to git.
 - The source of truth is Notion under the page **Role-Playing**
   (`40383d25-7ddf-817c-8506-c2e7e1172704`):
   - **Architecture Plan v6** — `42883d25-7ddf-8134-a919-c7b92dc0b41b` (active)
   - **V1 Plan: Natural 1-on-1 Conversations & Async Phase Director** —
     `42883d25-7ddf-816a-a669-c02942e8d15b` (current milestone)
+  - **Architecture Decision Records** — `42a83d25-7ddf-81df-9491-d4f6dcb32547`
+    (decision records synced with local `docs/adr/`)
   - Historical / superseded plans:
     - Architecture Plan v5 (superseded) — `40383d257ddf81d183c7c74e2806749a`
     - M0 Plan: Eval Foundation — `40383d257ddf818eb796e4761f285209`
@@ -50,9 +53,9 @@ in V2). Do not invent commands, folders or build steps that do not exist.
       `42283d25-7ddf-811f-909f-d96e21494c30`
     - M3e Plan: Natural Conversation and Semantic Routing (superseded after D1)
       — `42783d25-7ddf-8173-af2e-dbba5bfaa9fd`
-- Local plan copies live in `docs/plans/`. Refresh one with
-  `ntn pages get <page-id> > docs/plans/<file>.md`; search with
-  `ntn api /v1/search -X POST -d '{"query":"..."}'`.
+- Local plan copies live in `docs/plans/` and local ADRs live in `docs/adr/`.
+  Refresh a page with `ntn pages get <page-id> > docs/plans/<file>.md`; search
+  with `ntn api /v1/search -X POST -d '{"query":"..."}'`.
 - There are no MCP servers configured in this repo. Do not add any. Never put a
   token in a file, log or shell history; `ntn` uses its login session.
 - Reading notes & eval skills (apply before changing prompts, thresholds, or
@@ -70,12 +73,17 @@ in V2). Do not invent commands, folders or build steps that do not exist.
     4-span metric, Bucket A greeting pack vs. Bucket B session pack isolation)
 - The pinned TypeSafe skill is `.agents/skills/typesafe-ai/SKILL.md` (hash in
   `skills-lock.json`); use it for Jev question design.
+- The `/delete-comment` skill is `.agents/skills/delete-comment/SKILL.md`; use
+  it when burning down ratcheted JSDoc comments in `scripts/comment-ratchet.json`
+  or resolving `no-comments/no-comments` ESLint errors.
 
 ## Commands
 
 ```sh
 npm install
-npm run lint             # ESLint
+npm run lint             # ESLint (enforces no-comments/no-comments)
+node scripts/update-comment-ratchet.mjs --check  # verify comment-ratchet.json alignment
+node scripts/update-comment-ratchet.mjs          # lower comment-ratchet.json caps after deleting JSDoc
 npm run format:check     # Prettier; `npm run format` writes
 npm run typecheck        # tsc -b; same command as `npm run build`
 npm run test:unit        # fast suite, the PR gate (alias: npm test)
@@ -126,7 +134,7 @@ npm run langfuse:verify   # check an exported run against the Langfuse API
 npm run langfuse:down
 ```
 
-CI runs `lint -> format:check -> typecheck -> test:unit`, plus separate task
+CI runs `lint -> update-comment-ratchet --check -> format:check -> typecheck -> test:unit`, plus separate task
 validator and Jev-canary jobs. The canary is skipped when
 `OPENROUTER_API_KEY` is absent.
 
@@ -181,6 +189,11 @@ validator and Jev-canary jobs. The canary is skipped when
   on the Docker host.
 - `infra/livekit-soak` — isolated LiveKit compatibility spike. It imports nothing
   from the session or eval code; keep it that way.
+- `scripts/` — repo checks and tooling: `eslint-no-comments.mjs`,
+  `comment-ratchet.json`, and `update-comment-ratchet.mjs` (the
+  `no-comments/no-comments` ban and JSDoc ratchet), mutation floor and
+  changed-file checks, label export, Langfuse deploy/verify helpers, and task
+  generators.
 
 `apps/api`, `apps/web`, `apps/orchestrator` and `packages/feedback-worker` are
 intentional `.gitkeep` placeholders. Do not fill them with speculative code.
@@ -316,6 +329,23 @@ Use these words. Do not substitute fixture, repetition, scorer, or trace.
   `createPersonaTextModel`. The prompt asks for plain text, the streaming hook
   removes Markdown and emoji, and the `response.plain_text` invariant proves it.
   Empty-after-filtering is a policy violation, not an outage and not a pass.
+- **No code comments or docstrings.** `no-comments/no-comments` in
+  `eslint.config.js` bans all inline (`//`) and non-JSDoc block (`/* */`)
+  comments everywhere (`cap = 0`), and ratchets legacy JSDoc (`/** ... */`)
+  comments down per file via `scripts/comment-ratchet.json` (new and unlisted
+  files start at `0`). This overrides generic agent defaults to write concise
+  docstrings, explain "why" inline, or preserve legacy comments: never add new
+  comments or JSDoc, never preserve unnecessary legacy comments when editing,
+  and never raise the ratchet or suppress `no-comments/no-comments` with
+  `eslint-disable`. Delete tautologies and stale notes (use `continue` if a
+  drain loop body would become empty and trip `no-empty`); file a GitHub issue
+  (`gh issue create`) for hacky workarounds instead of excuse comments; and
+  record non-obvious architectural, privacy, concurrency, or domain decisions in
+  `docs/adr/` (git-ignored under `docs/`) and Notion under **Architecture
+  Decision Records** (`42a83d25-7ddf-81df-9491-d4f6dcb32547`). Follow
+  `.agents/skills/delete-comment/SKILL.md`, lower caps with
+  `node scripts/update-comment-ratchet.mjs`, and verify alignment with
+  `node scripts/update-comment-ratchet.mjs --check`.
 - **Unified engine, 1-on-1 fast path.** 1-persona sessions are the primary MVP
   experience (0 ms hot-path routing; async background phase Director added in
   V1). Two-persona text sessions currently run provisional `jev-central` in

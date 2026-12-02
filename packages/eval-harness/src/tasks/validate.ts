@@ -106,16 +106,12 @@ export async function validateTaskTree(rootDir: string): Promise<TaskViolation[]
     if (composition !== undefined) {
       const raw = await readJsonFile(root, path)
       if (raw.violation !== undefined) {
-        // Any failure to parse the contract under its own code; an unreadable
-        // file keeps its IO code because the file itself is the problem.
         violations.push(
           raw.violation.code === 'INVALID_JSON'
             ? { path, code: 'INVALID_COMPOSITION', message: raw.violation.message }
             : raw.violation,
         )
       }
-      // A file that failed to parse still counts as declared, so the pair is not
-      // reported twice as missing; the parse error is already a violation.
       compositions.set(composition.scope, {
         path,
         dataset: composition.dataset,
@@ -211,8 +207,6 @@ export async function validateTaskTree(rootDir: string): Promise<TaskViolation[]
       continue
     }
 
-    // Report the stable-without-agreement rule under its own code, then suppress
-    // the duplicate schema issue for the same field so CI output stays readable.
     const agreementMissing = checkGoldenAgreement(raw.value, path, violations)
 
     const parsed = goldenEntrySchema.safeParse(raw.value)

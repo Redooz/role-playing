@@ -154,7 +154,6 @@ export function observeTurnEvent(
         break
       }
 
-      // §3.2 rule 3: revocation is idempotent. Re-revoking is a no-op, not an error.
       if (revokedGrantIds.includes(grantId)) break
 
       revokedGrantIds = [...revokedGrantIds, grantId]
@@ -167,8 +166,6 @@ export function observeTurnEvent(
     case 'persona.utterance.partial':
     case 'persona.response.committed':
     case 'persona.response.cancelled': {
-      // Runtime check on purpose: schemas require grantId, but guards also
-      // protect callers that hand-build events or skip validation.
       const payload: { grantId?: unknown; sequence?: unknown } = event.payload
       const grantId =
         typeof payload.grantId === 'string' && payload.grantId.length > 0
@@ -192,9 +189,6 @@ export function observeTurnEvent(
       }
 
       if (revokedGrantIds.includes(grantId)) {
-        // A cancellation that arrives after revocation is the expected
-        // bookkeeping for "cancels generation plus playback" (§3.2 rule 3).
-        // Every other kind of output from a revoked grant is late output.
         if (event.type !== 'persona.response.cancelled') {
           violations.push({
             code: 'response_stale_grant',
@@ -241,13 +235,11 @@ export function observeTurnEvent(
 
     case 'turn.user_yielded':
     case 'session.completed': {
-      // Both end the turn; no grant may survive them.
       currentGrant = undefined
       break
     }
 
     default:
-      // Other §2.1 events do not change grant state.
       break
   }
 

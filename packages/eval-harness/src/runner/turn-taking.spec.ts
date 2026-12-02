@@ -385,7 +385,6 @@ describe('turn-taking label classes', () => {
       silence: { total: 0, appropriate: 0, rate: null },
       mixed: { total: 1 },
     })
-    // The three class totals partition the same labelled turns the all-turn rate uses.
     expect(classes.speak.total + classes.silence.total + classes.mixed.total).toBe(
       scoreTrialTurnTaking(trial()).turns,
     )

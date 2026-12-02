@@ -194,8 +194,6 @@ function usageOfObservation(artifact: RoutingDecisionArtifact): Usage | undefine
         batch.usage.cost === undefined,
     )
   ) {
-    // If any contributing call is incomplete, no total is known. Returning
-    // partial tokens or zero cost would imply measured data we do not have.
     return {}
   }
 
@@ -242,9 +240,6 @@ function summarizeGroup(
 
   for (const entry of entries) {
     latencies.push(entry.artifact.policyLatencyMs)
-    // Every decision, completed or not, needs a class: it is the class
-    // denominator's only source. A label that cannot be classified is a
-    // configuration error, not a zero.
     const label = routingOutcomeLabelSchema.parse(entry.label)
     const klass = labelClass(label)
     const tally = tallies[klass]

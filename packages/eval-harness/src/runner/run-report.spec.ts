@@ -834,8 +834,6 @@ describe('V1 invariants and computeAxisPassMetrics', () => {
     expect(unmatched?.['opening.scenario_fit']).toMatchObject({ k: 1, pass1: 0, tasks: [] })
     expect(unmatched?.['closure.naturalness']).toMatchObject({ k: 1, pass1: 0, tasks: [] })
 
-    // Subset-only axis (e.g. locale.fit on en-GB only): ungraded base-locale trials (even failed ones)
-    // must not inflate or deflate pass^1/pass^k, while failed rounds of the graded task group still count.
     const subsetTrials = [
       trial({ round: 0, taskId: 'en-gb-task', ok: true }),
       trial({ round: 1, taskId: 'en-gb-task', ok: false }),
