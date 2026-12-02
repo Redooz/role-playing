@@ -902,8 +902,8 @@ manifest or golden file changed.
 
 ### D4 simulated-user multi-turn evals & V1 close-out (2026-12-01)
 
-**Change.** Added deterministic simulated-learner evaluation for 1-on-1 live
-sessions: `synthetic-1on1-naturalness/v1` (6 calibration English tasks covering
+**Change.** Added pre-registered, seeded stochastic simulated-learner evaluation
+for 1-on-1 live sessions: `synthetic-1on1-naturalness/v1` (6 calibration English tasks covering
 `request-deadline-extension`, `clarify-task-in-standup`, and
 `decline-meeting-invitation` × `cooperative-b2` and `vague-hesitant-b2` profiles
 with `composition.json` unit `simulated_profile`), rubric
@@ -947,3 +947,21 @@ text-proxy greeting telemetry, and offline Jev (`typesafe/jev-1.14`)
 - `m2-persona-replay-v3`: `verdict: accepted`, 12/12 trials, `replay.deterministic_rate = 1`, `response.plain_text_rate = 1`, `pass^1 = 1`, 7 guardrails & 5 invariants hold.
 - `npm run mutation:changed -- --base feat/v1-d3-async-director`: passed across all 35 changed files (6,251 mutants; `openai-compatible.ts` 99.06/99.06, `director-coordinator.ts` 98.69/98.69, every baselined file at/above `evals/baselines/m1-mutation.json`).
 - Offline gates (`format`, `lint`, `format:check`, `typecheck`, `test:unit`, `validate:tasks`): clean pass. No frozen baseline, frozen manifest, golden file or historical row was altered.
+
+**Post-review fixes & Attempt 4 re-run (`b642d6a`, `v1-1on1-naturalness-en-20261202T113353Z-e1cb6d3c`).**
+
+Following an independent context-free review of PR #52, these additional fixes landed at `b642d6a` (and 93 `jev-mock` test entries were purged from local `evals/.cache/`):
+
+- **Test cache & invariant accuracy:** Isolated CLI test runs via `CliDeps.jevCacheDir` and made `run-command.spec.ts` fallback assertions write only into a temp repo root (`0` `jev-mock` files in repo `evals/.cache/`). Aligned `FORBIDDEN_OPENING_NOUNS_BY_SCENARIO` with real `scenario-kit` vocabulary (`ticket`, `pay-214`, `quarterly report`, `sales figures`, `board pack`, `stand-up`, `meeting invitation`, etc.), rewrote the 6 task `scenarioBrief` strings to match `packages/scenario-kit`, and separated decision-only Director latencies from `director.fallback` durations (Attempt 3 decision-only `n = 50` was P50 `492 ms` / P95 `831 ms` vs mixed `559 / 1002 ms`).
+- **Runner, loop & grader hardening:** Required `provider.allowLive: true` for `director.mode: 'livekit'`, validated `simulatedUserProviderFactory` / `directorFactory` upfront before creating providers, included `manifest.simulatedUser` in `compareRunResults`, fast-failed turn loops on `persona.response.cancelled`, forwarded `completeOptions.signal` through `text-model.adapter.ts` + interrupted `driver` on outer abort, XOR-combined `trialSeed` with `simulated.seed`, lifted `drainPostLoopDirector`'s `2500 ms` clamp, prevented ungraded subset-axis inflation in `computeAxisPassMetrics`, stopped fabricating `greeting.bucket_a_isolation: false` in `buildV1CodeFactScores`, rejected non-English tasks in `createV1NaturalnessGrader`, passed full `conversation` state into `closure.naturalness`, constructed a fresh `DirectorPort` per trial in `createDirectorFactory`, and narrowed `resolveCompositionUnits` to class compositions. Preserved the M1 forensic rule keeping recorded transcripts on `dispose()` failures (`runner.spec.ts:814-815, 839`).
+- **Attempt 4 measurements (`v1-1on1-naturalness-en-20261202T113353Z-e1cb6d3c`, `codeSha`: `b642d6a10c21f41ca5b5f6cf7f6d58aad5e80dc3`):**
+  - `verdict: accepted` (`18/18` completed, `0` failed, `session.completed_cleanly_rate = 1`, `session.max_turn_cap_rate = 0`, `session.turns_mean = 3.944444`); **8/8 invariants PASS** (`0` cross-scenario leaks under the corrected noun list, `0` hot-path blocks, `1` Bucket A isolation, `response.plain_text_rate = 1`, `emoji_count = 0`, `markdown_count = 0`).
+  - **Decision-only Director & text-proxy greeting latency:** `director.decisions_count = 55`, `director.error_rate = 0`, `director.fallback_count = 0`, `director.stale_dropped_rate = 0`, `director.latency_p50_ms = 356`, `p95_ms = 796`. CLI text-proxy greeting spans: `started` p50/p95 `0/4 ms`, `first_chunk` `216/577 ms`, `session_to_first_chunk` `216/581 ms` (text proxy only, not voice audio time-to-first-word).
+  - **5 Offline Jev (`typesafe/jev-1.14`) axes (provisional `0.50` line, separate axes — no composite score):**
+    - `opening.scenario_fit = 0.930556` (`pass^1 = 1`, `pass^3 = 1`)
+    - `persona.consistency = 0.898889` (`pass^1 = 0.944444`, `pass^3 = 0.833333`)
+    - `phase.resistance_progression = 0.848889` (`pass^1 = 1`, `pass^3 = 1`)
+    - `closure.naturalness = 0.932778` (`pass^1 = 1`, `pass^3 = 1`, now grading full `conversation`)
+    - `response.clarity = 0.938333` (`pass^1 = 1`, `pass^3 = 1`)
+  - **Reliability & outlier note:** Overall per-task `pass^1 = 0.944444`, `pass^3 = 0.833333` across 6 tasks × 3 rounds (`n = k = 3` is noisy and trials share runtime history, so `pass^3` is diagnostic only). `1:en:en-standup-clarify-vague` failed `persona.consistency` at `0.36` (`en-standup-clarify-vague` 2/3) where `peer` briefly suggested `"three attempts"` instead of asking the learner/PO, confirming the boundary-softness generalization pattern noted above.
+  - **Langfuse & verification:** Experiment `v1-1on1-naturalness-en-20261202T113353Z-e1cb6d3c` (`http://127.0.0.1:3000/project/8cdf72afddb90bd4e129b3c7/experiments/results?baseline=v1-1on1-naturalness-en-20261202T113353Z-e1cb6d3c`) passed `npm run langfuse:verify` (`18 item(s), 18 trace(s)`). At `b642d6a`, `npm run mutation:changed -- --base feat/v1-d3-async-director` passed across all 36 changed files (6,433 mutants; `run-report.ts` `98.99/98.99`, `session-runner.ts` `93.79/93.79`, `run-command.ts` `97.58/97.58`, `compare.ts` `100.00/100.00`, `text-model.adapter.ts` `100.00/100.00`), and `m0-canned-replay` (`12/12`, `pass^1 = 1`), `m2-persona-replay-v3` (`12/12`, `pass^1 = 1`), `lint`, `format:check`, `typecheck`, `test:unit` (`3,789 passed | 1 skipped`), and `validate:tasks` (`0 violations`) all passed.

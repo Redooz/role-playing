@@ -5,8 +5,9 @@ committed. Add one row when a run is accepted, rejected or marked
 inconclusive, and point at its directory. The directory itself can be deleted
 or regenerated, but the row stays.
 
-**Purpose** is `capability` (what can the agent do well?) or `regression` (does
-it still handle every task it used to?). **Grader** is `code`,
+**Purpose** is `capability` (what can the agent do well?), `regression` (does
+it still handle every task it used to?), or `diagnostic` (measure an
+unbaselined first run or multi-turn behavior probe). **Grader** is `code`,
 `system-one-model`, or `human`; a compatibility probe with no grader says `—`.
 
 | Date | Run ID | Suite | Purpose | Grader | Verdict | Notes |
@@ -67,6 +68,7 @@ it still handle every task it used to?). **Grader** is `code`,
 | 2026-11-30 | `m2-persona-replay-v3` | M2 persona replay at prompt gemma v3 | regression | code | accepted | 12 trials (6 tasks × 2 rounds), byte-identical, 0 failures; deterministic 1.000, plain text 1.000, all 7 guardrails and invariants hold; `pass^1` 1 |
 | 2026-11-30 | `m2-persona-scenarios-lk-v6` | V1-D1 scenario-opening regression (English and French) | regression | system-one-model | accepted (provisional semantic gate) | 30 trials (6 tasks × 5 rounds), 0 failures; persona 0.896 vs 0.882333, language 0.923 vs 0.944333, register 0.916 vs 0.917333, clarity 0.921333 vs 0.926, objective 0.906 vs 0.921; `pass^1` 0.933333 / `pass^3` 0.8; every guardrail inside 0.05; one extra French trial below the 0.75 Jev line vs the baseline |
 | 2026-12-01 | `v1-1on1-naturalness-en` | V1-D4 English 1-on-1 simulated-user diagnostic | diagnostic | system-one-model | accepted (provisional 0.50 semantic line) | 18 trials (6 EN tasks × 2 B2 profiles × 3 rounds), 0 failures; opening 0.931667, consistency 0.930556, phase progression 0.874444, closure 0.908333, clarity 0.914444; `pass^1` 1 / `pass^3` 1; 8/8 invariants pass; Director 50 decisions, error 0, stale_dropped 0.152542; text-proxy greeting p50/p95 371/1562 ms; Langfuse `v1-1on1-naturalness-en-20261201T185510Z-6bf920d8` |
+| 2026-12-02 | `v1-1on1-naturalness-en` (Attempt 4, post-review) | V1-D4 English 1-on-1 simulated-user diagnostic at `b642d6a` | diagnostic | system-one-model | accepted (provisional 0.50 semantic line) | 18 trials (6 EN tasks × 2 B2 profiles × 3 rounds), 0 failures; opening 0.930556, consistency 0.898889 (`en-standup-clarify-vague` 2/3), phase progression 0.848889, closure 0.932778, clarity 0.938333; `pass^1` 0.944444 / `pass^3` 0.833333; 8/8 invariants pass; decision-only Director 55 calls, error 0, fallback 0, p50/p95 356/796 ms; text-proxy greeting p50/p95 216/577 ms; Langfuse `v1-1on1-naturalness-en-20261202T113353Z-e1cb6d3c` |
 
 Langfuse experiment links are local to the self-hosted instance:
 `http://127.0.0.1:3000/project/8cdf72afddb90bd4e129b3c7/experiments/results?baseline=<execution-id>`.
