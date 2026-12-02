@@ -1,11 +1,3 @@
-/**
- * Shared builders for the task/golden validator specs.
- *
- * Test-only: it writes throwaway trees and task entries so the walking,
- * reference, golden-link and index-rule specs all describe the same fixtures.
- * It is excluded from mutation (`*.fixtures.ts`), like the routing-policy and
- * turn-arbiter fixtures.
- */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,7 +16,6 @@ export async function cleanupTempDirs(): Promise<void> {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 }
 
-/** Writes the given `relative path -> JSON value` map into a fresh temp tree. */
 export async function makeTree(files: Record<string, unknown>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'rp-eval-tree-'))
   tempDirs.push(root)
@@ -50,7 +41,6 @@ export function goldenPath(lang: 'en' | 'fr', name: string, version = 'v1'): str
   return `evals/golden/${lang}/${version}/${name}.json`
 }
 
-/** The one reserved composition location for one dataset version. */
 export function compositionFilePath(dataset: string, version: string): string {
   return `evals/tasks/${dataset}/${version}/composition.json`
 }
@@ -65,7 +55,6 @@ export function compositionSlice(overrides: Partial<CompositionSlice> = {}): Com
   }
 }
 
-/** A valid composition for `synthetic-routing/1.1.0`, the first version past the grandfather list. */
 export function compositionFile(
   overrides: Partial<ClassCompositionFile> = {},
 ): ClassCompositionFile {

@@ -34,40 +34,6 @@ import { pushSchemaViolations, type TaskViolation } from './violations.js'
 export { formatViolation } from './violations.js'
 export type { TaskViolation, ViolationCode } from './violations.js'
 
-/**
- * Filesystem validator for the task/golden tree (M0 D5, gate G3).
- *
- * `rootDir` is the repository root, i.e. the directory that contains `evals/`.
- * The walker enforces this layout:
- *
- * ```text
- * evals/tasks/<dataset>/<version>/<lang>/.../*.json   (task entries)
- * evals/tasks/<dataset>/<version>/composition.json    (reserved composition)
- * evals/golden/<lang>/<version>/.../*.json               (golden entries)
- * ```
- *
- * The composition file is the one reserved path above the language directories.
- * It declares the version's class and family composition and is checked against
- * the labels actually present; a `composition.json` anywhere else is still an
- * `INVALID_LAYOUT` entry.
- *
- * Violations are returned, never thrown: the eval-harness CLI prints them and CI
- * fails when the list is non-empty. Every violation names the file path relative
- * to `rootDir` using `/` separators, a stable machine-readable `code`, and a
- * human message that includes the failing JSON field for schema errors.
- *
- * Split scope (§4.6.5): the "no speaker in both splits" rule is evaluated **per
- * dataset + version + language**. The same `speakerId` may legitimately appear
- * in another dataset, another version, or the other language; only within one
- * `<dataset>/<version>/<lang>` scope is it leakage that inflates scores.
- *
- * Duplicate ids are scoped the same way for tasks (`dataset/version/lang`) and
- * by `<lang>/<version>` for golden entries, because those are the namespaces a
- * consumer selects when it loads a split.
- *
- * Missing `evals/tasks` or `evals/golden` subtrees are treated as empty; only
- * a missing `evals/` root is itself a violation.
- */
 export async function validateTaskTree(rootDir: string): Promise<TaskViolation[]> {
   const root = resolve(rootDir)
   const evalsDir = join(root, 'evals')
@@ -293,11 +259,6 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
-/**
- * Recursively collects `.json` files, sorted by path. Symlinks are not followed,
- * so the walker cannot cycle. Unreadable directories become violations instead
- * of exceptions.
- */
 async function collectJsonFiles(
   directory: string,
   displayDirectory: string,

@@ -7,16 +7,6 @@ import { JEV_GRADER_VERSION, JEV_MODEL } from './constants.js'
 import { declareJevJudgment } from './questions.js'
 import type { JevGrader, JevJudgment, JevLang } from './types.js'
 
-/**
- * Offline 5-axis Jev naturalness grader for V1 1-on-1 conversations (V1 D4).
- *
- * Uses pinned `typesafe/jev-1.14` strictly offline in evals. Each axis asks
- * one atomic `noul` question over minimal, question-specific state, stores raw
- * yes/no probabilities at the untouched provisional `0.50` line, and merges
- * deterministic V1 code metrics from `aggregateV1Metrics`. Never produces a
- * composite score.
- */
-
 export const V1_JEV_GRADER_ID = 'jev-v1-naturalness'
 export const V1_JEV_RUBRIC_VERSION = 'v1-1on1-naturalness-rubric-v1'
 export const V1_JEV_THRESHOLD = 0.5
@@ -178,7 +168,6 @@ const AXIS_SPECS: readonly AxisPromptSpec[] = [
   },
 ]
 
-/** Build the V1 naturalness semantic grader using an injected Jev client. */
 export function createV1NaturalnessGrader(options: V1NaturalnessGraderOptions): Grader {
   let lastDetails: readonly SemanticGrade[] = []
 

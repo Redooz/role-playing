@@ -1,12 +1,3 @@
-/**
- * Violation vocabulary for the task/golden validator (M0 D5, gate G3).
- *
- * The validator returns violations instead of throwing; these codes and the
- * rendered form are part of the CLI/CI contract, so they live in one module that
- * the tree walker and the per-entry rules share.
- */
-
-/** Stable violation codes. The eval-harness CLI and CI output depend on these strings. */
 export type ViolationCode =
   | 'EVALS_DIR_MISSING'
   | 'UNREADABLE_DIRECTORY'
@@ -41,18 +32,15 @@ export type ViolationCode =
   | 'COMPOSITION_DISTRACTOR'
 
 export interface TaskViolation {
-  /** Path relative to `rootDir`, always with `/` separators. */
   path: string
   code: ViolationCode
   message: string
 }
 
-/** Convenience for CLI output; not used by the validator itself. */
 export function formatViolation(violation: TaskViolation): string {
   return `${violation.path}: [${violation.code}] ${violation.message}`
 }
 
-/** Render a Zod issue path (`['content', 'turns', 0]`) as `content.turns[0]`. */
 export function renderFieldPath(path: readonly PropertyKey[]): string {
   let rendered = ''
   for (const segment of path) {
@@ -67,7 +55,6 @@ export function renderFieldPath(path: readonly PropertyKey[]): string {
   return rendered === '' ? '<root>' : rendered
 }
 
-/** Turn schema issues into one `SCHEMA_VIOLATION` per failing field. */
 export function pushSchemaViolations(
   violations: TaskViolation[],
   path: string,

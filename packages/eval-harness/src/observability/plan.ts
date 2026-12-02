@@ -8,20 +8,6 @@ import { buildTrace, ObservationPlanError } from './trace.js'
 
 export { ObservationPlanError } from './trace.js'
 
-/**
- * Pure observation plan (M0.1 D2).
- *
- * This is the boundary between the evaluation harness and any review platform.
- * It contains no Langfuse types and makes no network calls: the same
- * `EvaluationRun` + grades always produce the same plan, which is what lets the
- * mapper be golden-tested offline.
- *
- * One plan = one experiment = one execution.
- * One item = one trial (`round:lang:taskId`).
- * One item trace = the trial, with a span per turn and a generation per
- * provider call, plus the per-axis scores.
- */
-
 export const OBSERVATION_PLAN_SCHEMA_VERSION = '1.0.0'
 
 export type ObservationScoreDataType = 'NUMERIC' | 'BOOLEAN' | 'CATEGORICAL'
@@ -36,15 +22,12 @@ export interface ObservationScore {
 
 export interface ObservationEvent {
   readonly name: string
-  /** Simulated time in milliseconds from the start of the trial. */
   readonly atMs: number
   readonly attributes: Readonly<Record<string, string | number | boolean>>
 }
 
 export interface ObservationSpan {
-  /** Stable within the item; the adapter derives the OTel span. */
   readonly id: string
-  /** Another span id in the same item, or omitted for a root-level span. */
   readonly parentId?: string
   readonly name: string
   readonly type: 'span' | 'generation'
@@ -77,9 +60,7 @@ export interface ObservationItem {
   readonly output: {
     readonly status: 'completed' | 'failed'
     readonly finalText?: string
-    /** Full user/persona dialogue in transcript order, for review and labelling. */
     readonly conversation?: readonly ObservationTurn[]
-    /** Readable rendering of the same dialogue. */
     readonly transcript?: string
     readonly error?: string
   }
@@ -110,23 +91,12 @@ export interface ObservationPlan {
 
 export interface BuildObservationPlanOptions {
   readonly execution: EvaluationRun
-  /** Per-trial grades from {@link buildGrades}. */
   readonly grades: readonly TrialGrade[]
-  /** Override the derived execution id (tests). */
   readonly executionId?: string
-  /**
-   * Golden reference per `${lang}:${taskId}`. Optional: M0 has golden labels for
-   * only two tasks and the plan must still be complete without them.
-   */
   readonly expectedOutputs?: ReadonlyMap<string, unknown>
-  /**
-   * Include the automated scores on each item. A blind human-labelling export
-   * sets this to `false` so annotators cannot see the model's answers.
-   */
   readonly includeScores?: boolean
 }
 
-/** Map a run and its grades to the platform-neutral observation plan. */
 export function buildObservationPlan(options: BuildObservationPlanOptions): ObservationPlan {
   const { execution, grades } = options
   const { result } = execution
@@ -274,7 +244,6 @@ export function buildObservationPlan(options: BuildObservationPlanOptions): Obse
   }
 }
 
-/** Map grades to Langfuse-compatible scores. No composite score is created. */
 export function toObservationScores(grade: TrialGrade): ObservationScore[] {
   return grade.scores.map((score) => ({
     name: score.metric,

@@ -1,10 +1,3 @@
-/**
- * Cross-task index rules (M0 D5, gate G3).
- *
- * Duplicate ids and split leakage are properties of a whole dataset/version/
- * language scope, not of one file: the walker registers every entry here and
- * turns the accumulated index into violations after the tree is read.
- */
 import type { Split } from './schema.js'
 import type { TaskViolation } from './violations.js'
 

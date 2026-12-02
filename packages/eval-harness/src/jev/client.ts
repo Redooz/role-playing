@@ -24,17 +24,10 @@ import type {
 } from './types.js'
 
 export interface JevClientOptions {
-  /** Loaded from the environment at runtime; never written to a file or a log. */
   readonly apiKey: string
   readonly fetchImpl?: typeof fetch
-  /**
-   * Exists only to fail loudly on misconfiguration. The sole accepted value is
-   * `typesafe/jev-1.14`; `jev-latest` and per-call overrides are rejected.
-   */
   readonly model?: string
-  /** Inject a cache implementation, or pass `false` to disable caching. */
   readonly cache?: JevCache | false
-  /** Directory for the built-in file cache. Ignored when `cache` is provided. */
   readonly cacheDir?: string
   readonly providerSurface?: string
   readonly timeoutMs?: number
@@ -43,20 +36,10 @@ export interface JevClientOptions {
 export interface JevClient extends JevGrader {
   readonly model: typeof JEV_MODEL
   readonly providerSurface: string
-  /** Content-addressed key for a valid judgment; useful for tests and audit logs. */
   cacheKeyFor(judgment: JevJudgment): string
-  /** Ask several independent questions against one shared state in one call. */
   decideMany(judgment: JevBatchJudgment): Promise<JevBatchResult>
 }
 
-/**
- * Create a Decisions API client pinned to `typesafe/jev-1.14`.
- *
- * Every call carries exactly one atomic judgment and returns the full raw
- * response plus a probability distribution. Operational failures are returned
- * as `{ ok: false, error }`; they never become a label, probability, zero, or
- * pass. The constructor throws `JevConfigError` for an invalid pin or config.
- */
 export function createJevClient(options: JevClientOptions): JevClient {
   const apiKey = options.apiKey.trim()
   if (apiKey === '') {

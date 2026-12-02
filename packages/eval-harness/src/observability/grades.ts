@@ -16,22 +16,6 @@ import type { TaskEntry } from '../tasks/schema.js'
 import { deriveExecutionId } from './execution-id.js'
 import { buildV1CodeFactScores } from './v1-grades.js'
 
-/**
- * Raw per-trial grades (M0.1 D3).
- *
- * `result.json` keeps run-level metrics. This sidecar is the per-trial audit
- * copy of what the grader said, with enough detail to decide whether the agent
- * or the grader was wrong:
- *
- * - the exact metric and value;
- * - the raw answer/probability when a model produced one;
- * - the evidence and explanation;
- * - the grader and rubric versions.
- *
- * A failed trial is never turned into a zero. Its status is `failed`, or
- * `inconclusive` when a provider outage means the judgement has no evidence.
- */
-
 export const GRADES_SCHEMA_VERSION = '1.0.0'
 
 export const gradeStatusSchema = z.enum(['graded', 'failed', 'inconclusive'])
@@ -41,13 +25,9 @@ export const gradeValueKindSchema = z.enum(['boolean', 'numeric', 'categorical']
 export type GradeValueKind = z.infer<typeof gradeValueKindSchema>
 
 const rawGradeSchema = z.strictObject({
-  /** The exact question asked, when a model answered it. */
   question: z.string().min(1).optional(),
-  /** The extracted answer, before any label mapping. */
   answer: z.string().min(1).optional(),
-  /** Probability of the chosen answer, in [0, 1], for a System One model. */
   probability: z.number().finite().min(0).max(1).optional(),
-  /** Full answer distribution, so a reviewer can see near-misses. */
   distribution: z.record(z.string().min(1), z.number().finite()).optional(),
 })
 
@@ -96,7 +76,6 @@ export type TrialGrade = z.infer<typeof trialGradeSchema>
 
 export interface BuildGradesOptions {
   readonly execution: EvaluationRun
-  /** Override the derived execution id (tests). */
   readonly executionId?: string
 }
 
@@ -106,7 +85,6 @@ export interface GradesArtifact {
   readonly jsonl: string
 }
 
-/** Build every per-trial grade record, ordered like `result.trials`. */
 export function buildGrades(options: BuildGradesOptions): GradesArtifact {
   const { execution } = options
   const executionId =
@@ -125,11 +103,6 @@ export function buildGrades(options: BuildGradesOptions): GradesArtifact {
   }
 }
 
-/**
- * Attach raw semantic judgments to the matching per-trial record. They are
- * numeric probabilities with the full distribution; no boolean label replaces
- * the model's answer.
- */
 function mergeSemanticGrades(
   records: readonly TrialGrade[],
   details: readonly SemanticGrade[],
@@ -295,12 +268,6 @@ interface TrialFacts {
   readonly violations: readonly { readonly code: string; readonly message: string }[]
 }
 
-/**
- * Re-derive the per-trial invariants from the transcript in code. The run-level
- * `result.json` keeps ratios; a grade record needs the per-trial facts, and
- * recomputing them here keeps the sidecar honest if either file is inspected
- * alone.
- */
 function trialFactsFromTranscript(transcript: TrialTranscriptFile): TrialFacts {
   let schemaValid = true
   let contentClassValid = true

@@ -20,25 +20,12 @@ import { LABEL_CLASSES } from './label-class.js'
 import { SIMULATED_USER_PROFILES } from './schema.js'
 import type { TaskViolation } from './violations.js'
 
-/**
- * The composition rules, applied to one dataset/version pair (M3c P2).
- *
- * `checkPair` is the pair-level coordinator: it decides whether the file exists
- * and parses, then calls one function per rule. Each rule reports violations and
- * returns; nothing here reads the filesystem or the clock.
- */
-
 export interface CompositionPair {
   readonly dataset: string
   readonly version: string
-  /** Mutable while the coordinator indexes the tree; read-only to every check. */
   tasks: CompositionTaskRecord[]
 }
 
-/**
- * Check one pair: missing file, parse, identity, slice coverage, then every
- * declared slice through the four rules.
- */
 export function checkPair(
   pair: CompositionPair,
   file: CompositionFileRecord | undefined,
@@ -220,7 +207,6 @@ function checkSimulatedSlice(
   }
 }
 
-/** Apply every rule to one declared slice. */
 function checkSlice(
   key: string,
   slice: CompositionSlice,

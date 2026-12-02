@@ -3,26 +3,12 @@ import { checkPair, type CompositionPair } from './composition-rules.js'
 import type { CompositionLabelRecord, CompositionTaskRecord } from './composition-units.js'
 import type { TaskViolation } from './violations.js'
 
-/**
- * Whole-tree composition coordinator (M3c P2).
- *
- * The rules for one dataset/version pair live in `composition-rules.ts`; the
- * file contract in `composition-file.ts`; counting in `composition-units.ts`.
- * This module only groups the tree by pair and hands each pair to `checkPair`,
- * so a reader can find every rule by name instead of walking one large function.
- */
-
 export interface CompositionTree {
   readonly tasks: readonly CompositionTaskRecord[]
   readonly labels: readonly CompositionLabelRecord[]
-  /** Composition scope (`dataset/version`) → the file found there. */
   readonly files: ReadonlyMap<string, CompositionFileRecord>
 }
 
-/**
- * Check every version in the tree: a pair with no composition is reported
- * unless grandfathered, and a pair with one goes through every rule.
- */
 export function checkCompositions(tree: CompositionTree, violations: TaskViolation[]): void {
   for (const { scope, pair } of scopedPairs(tree)) {
     checkPair(pair, tree.files.get(scope), tree.labels, violations)
@@ -34,7 +20,6 @@ interface ScopedPair {
   readonly pair: CompositionPair
 }
 
-/** Group the tasks and files by `dataset/version`, in a stable order. */
 function scopedPairs(tree: CompositionTree): ScopedPair[] {
   const pairs = new Map<string, CompositionPair>()
   for (const task of tree.tasks) addTask(pairs, task)

@@ -6,31 +6,9 @@ import { declareJevJudgment } from './questions.js'
 import type { JevGrader, JevJudgment, JevLang, JevQuestion } from './types.js'
 import type { GraderContext, Grader, SemanticGrade, TrialRecord } from '../runner/grader.js'
 
-/**
- * Jev semantic grader for M2 persona/scenario axes (M2 D8).
- *
- * One atomic yes/no judgment per axis per trial. The raw probability is stored;
- * there is no composite score. One line applies to every axis and both
- * languages, and it is recorded on every grade row.
- *
- * A failed Jev call throws: the harness turns that into an incomplete run, never
- * a "no" or a zero.
- */
-
 export const M2_JEV_GRADER_ID = 'jev'
 export const M2_JEV_RUBRIC_VERSION = 'm2-persona-rubric-v2'
 
-/**
- * M2 semantic line, moved from 0.50 to 0.75 on 2026-11-09.
- *
- * The M2 annotation review found the 0.50 line accepted every baseline
- * task-help trace, while two independent annotation passes accepted roughly
- * half to two-thirds. A single line at 0.75 matched the held-out rounds and
- * kept candidate scores high. The decision-model notes require one frozen line
- * per grader version, not a line per axis: five 30–58-label samples would
- * overfit and break comparability. Revalidate on human labels before treating
- * the line as permanent.
- */
 export const M2_JEV_THRESHOLD = 0.75
 
 export const M2_AXES = [
@@ -160,7 +138,6 @@ interface TrialText {
   readonly state: Record<string, unknown>
 }
 
-/** Build the semantic grader. The caller supplies the pinned Jev client. */
 export function createJevAxisGrader(options: JevAxisGraderOptions): Grader {
   let lastDetails: readonly SemanticGrade[] = []
 

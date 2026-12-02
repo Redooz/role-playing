@@ -1,12 +1,5 @@
-/** Stable error codes callers can branch on without parsing messages. */
 export type JevErrorCode = 'jev_config' | 'jev_unavailable' | 'jev_invalid_response'
 
-/**
- * Base class for every Jev failure.
- *
- * Failures are surfaced through the `JevResult` union, never as a label,
- * probability, zero, or pass. Callers must mark the run incomplete.
- */
 export class JevError extends Error {
   readonly code: JevErrorCode
 
@@ -17,7 +10,6 @@ export class JevError extends Error {
   }
 }
 
-/** Invalid client configuration or an invalid judgment. Nothing was sent. */
 export class JevConfigError extends JevError {
   readonly details: readonly string[]
 
@@ -30,7 +22,6 @@ export class JevConfigError extends JevError {
 
 export type JevUnavailableReason = 'network' | 'http' | 'timeout'
 
-/** The API could not produce an answer: transport failure, timeout, or non-2xx. */
 export class JevUnavailableError extends JevError {
   readonly reason: JevUnavailableReason
   readonly status: number | undefined
@@ -46,7 +37,6 @@ export class JevUnavailableError extends JevError {
   }
 }
 
-/** A response arrived but was not a valid, complete, pinned-model distribution. */
 export class JevInvalidResponseError extends JevError {
   readonly details: readonly string[]
 

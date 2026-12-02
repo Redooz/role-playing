@@ -3,10 +3,6 @@ import { computeTrialV1Metrics } from '../runner/v1-invariants.js'
 import type { TaskEntry } from '../tasks/schema.js'
 import type { GradeScore } from './grades.js'
 
-/**
- * Per-trial V1 code facts appended to `grades.jsonl` for single-persona
- * sessions with simulated users or async Fast Director telemetry.
- */
 export function buildV1CodeFactScores(
   execution: EvaluationRun,
   trialId: string,

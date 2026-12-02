@@ -1,11 +1,3 @@
-/**
- * Golden-entry rules (M0 D5, gate G3).
- *
- * A golden entry must be backed by measured agreement before it can claim
- * `stable`, and it must resolve to its task in the same language, version,
- * locale and split, with speaker and routing labels that the task can honour.
- * The task index it reads is built by the tree walker.
- */
 import { baseLanguageOfLocale } from '@rp/shared'
 import { hasMeasuredAgreement, type GoldenEntry, type Split, type TaskEntry } from './schema.js'
 import type { GoldenLocation, TaskLocation } from './layout.js'
@@ -26,13 +18,6 @@ export function taskLinkKey(lang: string, version: string, locale: string, taskI
   return `${lang}\u0000${version}\u0000${locale}\u0000${taskId}`
 }
 
-/**
- * Report the stable-without-agreement rule under its own code.
- *
- * The caller suppresses the duplicate schema issue for the same field so CI
- * output stays readable; the returned flag says whether that suppression
- * applies.
- */
 export function checkGoldenAgreement(
   raw: unknown,
   path: string,
@@ -86,7 +71,6 @@ export function registerTaskForGolden(
   }
 }
 
-/** A golden link must resolve to a task in the same language/version/locale and split. */
 export function checkGoldenTaskLink(
   entry: GoldenEntry,
   location: GoldenLocation,

@@ -71,7 +71,6 @@ function routingLabel(
   })
 }
 
-/** One speak-required and one silence-required routing decision, with their labels. */
 function twoSidedTree(composition?: unknown, files: Record<string, unknown> = {}): Promise<string> {
   const tree: Record<string, unknown> = {
     [taskPath('en', 'speak', ROUTING_DATASET, ROUTING_VERSION)]: routingDecision('routing-speak-1'),

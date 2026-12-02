@@ -1,16 +1,3 @@
-/**
- * Task/golden path layout (M0 D5, gate G3).
- *
- * The walker enforces this layout under `evals/`:
- *
- * ```text
- * evals/tasks/<dataset>/<version>/<lang>/.../*.json   (task entries)
- * evals/golden/<lang>/<version>/.../*.json            (golden entries)
- * ```
- *
- * These helpers only parse and describe that layout; they never touch the
- * filesystem, so a path can be validated before its file is read.
- */
 import { LANGS, type Lang } from './schema.js'
 
 export interface TaskLocation {
@@ -45,7 +32,6 @@ export function parseGoldenLocation(pathInEvals: string): GoldenLocation | undef
   return { version, lang, scope: `${lang}/${version}` }
 }
 
-/** `evals/tasks/...` -> `tasks/...`; layout parsing is relative to `evals/`. */
 export function relativeToEvals(displayPath: string): string {
   return displayPath.split('/').slice(1).join('/')
 }

@@ -6,14 +6,6 @@ import { declareJevJudgment } from './questions.js'
 import { conversationFor } from './routing.js'
 import type { JevJudgment, JevJudgmentSuccess, JevNoulAnswer, JevQuestion } from './types.js'
 
-/**
- * M3b turn-taking rubric and the `interruptionWarranted` judgment.
- *
- * This answers one atomic question about a proposed interjection. It never
- * grants a turn and never changes a session; the eval runner records the raw
- * answer and probability. English and French are separate judgments with
- * separate copy.
- */
 export const M3B_TURN_TAKING_RUBRIC_VERSION = 'm3b-turn-taking-rubric-v1'
 export const INTERRUPTION_WARRANTED_QUESTION_ID = 'interruption_warranted'
 
@@ -25,7 +17,6 @@ export interface InterruptionWarrantedInput {
 }
 
 export interface InterruptionWarrantedObservation {
-  /** Probability that the interjection is clearly warranted. */
   readonly probability: number
   readonly exact: JevJudgmentSuccess
 }
@@ -76,7 +67,6 @@ function interruptionQuestion(context: RoutingContext) {
   }
 }
 
-/** Build one atomic `interruptionWarranted` judgment with public state only. */
 export function buildInterruptionWarrantedJudgment(input: InterruptionWarrantedInput): JevJudgment {
   if (input.partialText.trim() === '') {
     throw new Error('an interruption judgment needs the active partial reply')
@@ -117,7 +107,6 @@ function noulAnswer(result: JevJudgmentSuccess): number {
   return (answer as JevNoulAnswer).noul
 }
 
-/** Jev-backed interruption judge; the caller owns deadlines and recording. */
 export function createJevInterruptionJudge(jev: Pick<JevClient, 'grade'>): JevInterruptionJudge {
   return {
     async judgeInterruption(input) {

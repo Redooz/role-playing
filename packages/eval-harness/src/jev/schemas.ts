@@ -148,7 +148,6 @@ export const jevResponseSchema = z.object({
   provider: nonEmptyText.optional(),
 })
 
-/** Stable, readable Zod issue summaries for typed error details. */
 export function formatZodIssues(error: z.ZodError): string[] {
   return error.issues.map((issue) => {
     const path = issue.path.length > 0 ? issue.path.map(String).join('.') : '<root>'

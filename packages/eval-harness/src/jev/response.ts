@@ -15,7 +15,6 @@ export interface ParsedJevAnswers {
   readonly distributions: Readonly<Record<string, JevDistribution>>
 }
 
-/** Parse and shape-validate the raw Decisions response. */
 export function parseJevResponse(raw: unknown): JevResponse {
   const parsed = jevResponseSchema.safeParse(raw)
   if (!parsed.success) {
@@ -26,7 +25,6 @@ export function parseJevResponse(raw: unknown): JevResponse {
   return parsed.data
 }
 
-/** A response from another model is not a valid answer to a pinned-model judgment. */
 export function assertPinnedServedModel(model: string): void {
   if (!isPinnedServedModel(model)) {
     throw new JevInvalidResponseError(
@@ -35,11 +33,6 @@ export function assertPinnedServedModel(model: string): void {
   }
 }
 
-/**
- * Validate the single answer for the single question sent, then normalize the
- * probability distribution. Missing, extra, mismatched, or partial
- * distributions are rejected rather than defaulted.
- */
 export function parseJevAnswerForQuestion(
   raw: unknown,
   questionId: string,
@@ -75,12 +68,6 @@ export function parseJevAnswerForQuestion(
   }
 }
 
-/**
- * Validate a batched response against the exact question set that was sent.
- *
- * Every expected answer must be present, no extra answer may appear, and each
- * distribution must match its question type. A partial batch is invalid.
- */
 export function parseJevAnswersForQuestions(
   raw: unknown,
   questions: Readonly<Record<string, JevQuestion>>,

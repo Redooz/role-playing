@@ -43,7 +43,6 @@ async function run(): Promise<EvaluationRun> {
 
 let baseExecution: EvaluationRun | undefined
 
-/** One canned execution shared by the edge-path tests; it is never mutated. */
 async function base(): Promise<EvaluationRun> {
   baseExecution ??= await run()
   return baseExecution
@@ -63,7 +62,6 @@ function firstTranscript(execution: EvaluationRun): TrialTranscriptFile {
   return first
 }
 
-/** A graded EN trial with controlled counts, used by the edge-path tests. */
 function gradedTrial(execution: EvaluationRun): TrialOutcome {
   return { ...trialFor(execution, 'en', EN_TASK), records: 2, simDurationMs: 42 }
 }
@@ -173,7 +171,6 @@ function metricValue(grades: readonly TrialGrade[], metric: string): unknown {
   return scoreFor(grades, metric).value
 }
 
-/** The exact record for `gradedTrial` with a two-record valid transcript. */
 function gradedRecord(executionId = EN_EXECUTION_ID): TrialGrade {
   return {
     schemaVersion: '1.0.0',
