@@ -17,16 +17,6 @@ import {
 import { INITIAL_ARBITER_STATE } from './reduce.js'
 import type { ArbiterEffect, ArbiterInput, ArbiterState } from './types.js'
 
-/**
- * Seeded invariant fuzz and the seven targeted architecture families (M3b-G2).
- *
- * The generator walks the input grammar rather than spraying random JSON: it
- * reads the current phase, so the run reaches windows, grants, partials,
- * interjects, failures, barge-ins and closes. A small share of malformed
- * messages proves the totality contract. Every step asserts the §4.6
- * invariants, and the seven named families are deterministic scenarios.
- */
-
 const FUZZ_CONFIG = parseTurnArbiterConfig({
   requestWindowMs: 100,
   grantTtlMs: 500,

@@ -20,16 +20,6 @@ import type {
 import { guardTurnEvents } from './guards.js'
 import type { TextModelChunk, TextModelPort, TextModelRequest } from './model-port.js'
 
-/**
- * Driver mechanics against a scripted arbiter.
- *
- * The real reducer is exercised in `@rp/turn-arbiter`'s
- * `driver-integration.spec.ts`; here the point is the seam: effects become
- * events, only the granted persona streams, and revocation wins over late
- * output. Keeping the arbiter scripted also keeps this suite independent of
- * ranking rules.
- */
-
 interface TestContext {
   readonly turnId: string
 }
@@ -1635,7 +1625,7 @@ describe('multi-persona session driver', () => {
     expect(inputs.some((input) => input.kind === 'tick' && input.nowMs >= 1_500)).toBe(false)
   })
 
-  it('records a policy failure inside the request window even at the deadline', async () => {
+  it('reports the actual clock timestamp on a policy timeout at or after the window deadline', async () => {
     const clock = new FakeClock(0)
     const inputs: SessionArbiterInput<TestContext>[] = []
     const { driver } = openMulti(
@@ -1662,8 +1652,39 @@ describe('multi-persona session driver', () => {
     await driver.close()
 
     const failed = inputs.find((input) => input.kind === 'policy_failed')
-    expect(failed).toMatchObject({ cause: 'timeout' })
-    expect((failed as { nowMs: number }).nowMs).toBe(9)
+    expect(failed).toMatchObject({ cause: 'timeout', nowMs: 100 })
+  })
+
+  it('reports the actual clock timestamp on a malformed decision after the window deadline', async () => {
+    const clock = new FakeClock(0)
+    const inputs: SessionArbiterInput<TestContext>[] = []
+    const { driver } = openMulti(
+      {
+        models: [
+          ['manager', scriptedModel(['never'])],
+          ['peer', scriptedModel(['peer'])],
+        ],
+        requestWindowMs: 10,
+        policy: {
+          decide(input) {
+            if (input.personaId === 'peer') return { kind: 'decline' }
+            clock.advance(25)
+            return {
+              kind: 'request',
+              request: speakRequest('stale-turn', input.personaId),
+            }
+          },
+        },
+        arbiterInputs: inputs,
+      },
+      clock,
+    )
+
+    await driver.send('go')
+    await driver.close()
+
+    const failed = inputs.find((input) => input.kind === 'policy_failed')
+    expect(failed).toMatchObject({ cause: 'error', nowMs: 25 })
   })
 
   it('closes an all-declined window at the request window deadline', async () => {

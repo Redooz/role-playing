@@ -14,7 +14,6 @@ import {
 import { INITIAL_ARBITER_STATE } from './reduce.js'
 import type { ArbiterState } from './types.js'
 
-/** A turn where `peer` asks first and `manager` declines, so `peer` holds it. */
 function peerGrantAfterDecline(): ArbiterState {
   const asked = runArbiter(openWindow(), {
     kind: 'request',
@@ -269,7 +268,7 @@ describe('turn arbiter policy failures', () => {
     ])
   })
 
-  it('drops a failure at or after the window deadline', () => {
+  it('accepts a policy failure at or after the window deadline while the window is open', () => {
     const state = runArbiter(openWindow(), {
       kind: 'policy_failed',
       turnId: 'turn-1',
@@ -278,27 +277,89 @@ describe('turn arbiter policy failures', () => {
       nowMs: 10,
     }).state
 
-    expect(
-      runArbiter(state, {
-        kind: 'policy_failed',
-        turnId: 'turn-1',
-        personaId: 'manager',
-        cause: 'error',
-        nowMs: 1_000,
-      }),
-    ).toEqual({ state, effects: [] })
-
-    const atBoundary = runArbiter(state, {
+    const atDeadline = runArbiter(state, {
       kind: 'policy_failed',
       turnId: 'turn-1',
       personaId: 'manager',
       cause: 'error',
-      nowMs: 999,
+      nowMs: 1_000,
     })
-    expect(atBoundary.state.phase).toBe('idle')
-    expect(atBoundary.effects).toEqual([
+    expect(atDeadline.state.phase).toBe('idle')
+    expect(atDeadline.effects).toEqual([
       emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
     ])
+
+    const afterDeadline = runArbiter(state, {
+      kind: 'policy_failed',
+      turnId: 'turn-1',
+      personaId: 'manager',
+      cause: 'error',
+      nowMs: 1_250,
+    })
+    expect(afterDeadline.state.phase).toBe('idle')
+    expect(afterDeadline.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
+    ])
+  })
+
+  it('grants an in-window requester when the other persona fails at or after the window deadline', () => {
+    const asked = runArbiter(openWindow(), {
+      kind: 'request',
+      request: makeRequest('peer', { addressedByUser: true }),
+      nowMs: 10,
+    }).state
+
+    const failed = runArbiter(asked, {
+      kind: 'policy_failed',
+      turnId: 'turn-1',
+      personaId: 'manager',
+      cause: 'timeout',
+      nowMs: 1_250,
+    })
+    expect(granted(failed.state).grant.personaId).toBe('peer')
+    expect(failed.effects).toContainEqual(
+      emitted('turn.granted', {
+        grant: {
+          turnId: 'turn-1',
+          grantId: 'grant:turn-1:1',
+          personaId: 'peer',
+          expiresAt: new Date(1_250 + TEST_CONFIG.grantTtlMs).toISOString(),
+        },
+      }),
+    )
+  })
+
+  it('preserves an error cause reported after the window deadline until a tick closes the window', () => {
+    const failed = runArbiter(openWindow(), {
+      kind: 'policy_failed',
+      turnId: 'turn-1',
+      personaId: 'manager',
+      cause: 'error',
+      nowMs: 1_250,
+    })
+    expect(failed.state.phase).toBe('window_open')
+    expect(failed.effects).toEqual([])
+
+    const ticked = runArbiter(failed.state, { kind: 'tick', nowMs: 1_250 })
+    expect(ticked.state.phase).toBe('idle')
+    expect(ticked.effects).toEqual([
+      emitted('turn.user_yielded', { reason: 'policy_timeout', cause: 'error' }),
+    ])
+  })
+
+  it('drops a policy failure once the window has closed on a deadline tick', () => {
+    const closed = runArbiter(openWindow(), { kind: 'tick', nowMs: 1_000 })
+    expect(closed.state.phase).toBe('idle')
+
+    expect(
+      runArbiter(closed.state, {
+        kind: 'policy_failed',
+        turnId: 'turn-1',
+        personaId: 'manager',
+        cause: 'error',
+        nowMs: 1_005,
+      }),
+    ).toEqual({ state: closed.state, effects: [] })
   })
 })
 

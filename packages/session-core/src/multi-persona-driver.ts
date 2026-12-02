@@ -18,25 +18,6 @@ import { decideWithin, speakRequestFor } from './policy-decisions.js'
 import { collectInterjections } from './turn-interjections.js'
 import { TurnLifecycle } from './turn-lifecycle.js'
 
-/**
- * Multi-persona text session driver (M3b D3).
- *
- * One writer at a time. The pure turn arbiter chooses the speaker; this class
- * applies its effects: it emits the §2.1 events, starts exactly the granted
- * generation, and cancels the old one before a new grant can write. It never
- * inspects the arbiter state, so the reducer stays the only owner of the grant
- * lifecycle.
- *
- * Dependency direction: `@rp/turn-arbiter` imports `session-core` for the event
- * vocabulary, so this driver cannot import the reducer. It depends on
- * `SessionArbiterPort` instead and the composition root injects `reduce` with
- * its frozen config. The same holds for `PersonaTurnPolicy`.
- *
- * The greeting is the one grant this driver mints itself: it has no user
- * utterance, so no routing context exists and no policy is called. It mirrors
- * the single-persona greeting path and is not tracked by the arbiter.
- */
-
 const DEFAULT_REQUEST_WINDOW_MS = 1_500
 const DEFAULT_GREETING_TTL_MS = 60_000
 
@@ -52,11 +33,9 @@ interface GenerationRequest {
   readonly turnId: string
   readonly expiresAtMs: number
   readonly greeting: boolean
-  /** False for the driver-minted greeting, which the arbiter never sees. */
   readonly tracked: boolean
 }
 
-/** Map an arbiter revocation to the reason carried by `persona.response.cancelled`. */
 function cancellationFor(reason: RevocationReason): ResponseCancellationReason {
   if (reason === 'user_barge_in') return 'user_barge_in'
   if (reason === 'timeout') return 'timeout'
@@ -96,7 +75,6 @@ export class MultiPersonaSessionDriver<
   #turnCounter = 0
   #closed = false
   #closing: Promise<void> | undefined
-  /** Serializes each start and cancels a turn that has not generated yet. */
   #turns = new TurnLifecycle()
 
   constructor(options: CreateTextSessionDriverOptions<State, Context, DirectorInput>) {
@@ -263,7 +241,6 @@ export class MultiPersonaSessionDriver<
   async #driveTurn(params: {
     readonly turnId: string
     readonly userText: string
-    /** Aborted when a later input supersedes this turn before it generates. */
     readonly signal: AbortSignal
   }): Promise<void> {
     this.#declinedThisTurn.clear()
@@ -316,7 +293,6 @@ export class MultiPersonaSessionDriver<
     personaIds: readonly string[],
   ): Promise<void> {
     const windowEndsAtMs = openedAtMs + this.#requestWindowMs
-    const failureNowMs = () => Math.min(this.#clock.now(), windowEndsAtMs - 1)
 
     await Promise.all(
       personaIds.map(async (personaId) => {
@@ -333,7 +309,7 @@ export class MultiPersonaSessionDriver<
             turnId,
             personaId,
             cause: outcome.kind,
-            nowMs: failureNowMs(),
+            nowMs: this.#clock.now(),
           })
           return
         }
@@ -358,7 +334,7 @@ export class MultiPersonaSessionDriver<
             turnId,
             personaId,
             cause: 'error',
-            nowMs: failureNowMs(),
+            nowMs: this.#clock.now(),
           })
           return
         }
