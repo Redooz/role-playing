@@ -17,7 +17,7 @@
     "annotationGuideline": "m2-annotation-guideline-v1"
   },
   "content": {
-    "scenarioBrief": "A delivery lead declines a client's recurring design review invitation diplomatically with an initially vague and hesitant B2 learner.",
+    "scenarioBrief": "An account manager declines an external client's request to move tomorrow's 9 AM meeting and offers Thursday at 10 (vague-hesitant-b2 simulated learner).",
     "turns": []
   },
   "session": {

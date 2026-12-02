@@ -13,33 +13,42 @@ import type { InvariantId } from './manifest.js'
 
 export const FORBIDDEN_OPENING_NOUNS_BY_SCENARIO: Readonly<Record<string, readonly string[]>> = {
   'request-deadline-extension': [
-    'design review',
-    'api contract',
-    'auth service',
-    'token refresh',
-    'sprint board',
-    'calendar invite',
-    'product demo',
+    'ticket',
+    'pay-214',
+    'failed payments',
+    'stand-up',
     'standup',
+    'meeting invitation',
+    'client call',
+    'acceptance criteria',
+    'api contract',
+    'thursday demo',
   ],
   'decline-meeting-invitation': [
-    'q3',
+    'quarterly report',
     'quarterly',
-    'budget',
-    'auth service',
-    'token refresh',
-    'api contract',
-    'sprint board',
+    'report',
+    'sales figures',
+    'board pack',
+    'ticket',
+    'pay-214',
+    'failed payments',
+    'stand-up',
     'standup',
+    'acceptance criteria',
+    'api contract',
+    'thursday demo',
   ],
   'clarify-task-in-standup': [
-    'q3',
+    'quarterly report',
     'quarterly',
-    'budget',
-    'design review',
+    'report',
+    'sales figures',
+    'board pack',
+    'meeting invitation',
     'client call',
-    'product demo',
-    'calendar invite',
+    'tomorrow at 9',
+    'two-day extension',
   ],
 }
 
@@ -179,8 +188,7 @@ export function findHotPathDirectorBlocks(records: readonly TranscriptRecord[]):
         const reason = (record.payload as { readonly reason?: unknown }).reason
         if (
           learnerRepliesCommitted === 0 ||
-          inHotPathDispatch ||
-          (inActiveResponse && reason !== 'stale_dropped')
+          ((inHotPathDispatch || inActiveResponse) && reason !== 'stale_dropped')
         ) {
           blocks += 1
         }
@@ -258,10 +266,7 @@ export function computeTrialV1Metrics(input: ComputeTrialV1MetricsInput): TrialV
       }
     } else if (record.kind === 'director.fallback') {
       directorFallbacks += 1
-      const payload = record.payload as { readonly reason?: unknown; readonly latencyMs?: unknown }
-      if (typeof payload.latencyMs === 'number' && Number.isFinite(payload.latencyMs)) {
-        directorLatenciesMs.push(payload.latencyMs)
-      }
+      const payload = record.payload as { readonly reason?: unknown }
       if (payload.reason === 'stale_dropped') {
         directorStaleDropped += 1
       } else if (

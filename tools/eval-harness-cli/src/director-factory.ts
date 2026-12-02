@@ -32,17 +32,15 @@ export function createDirectorFactory(
 ): (task: TaskEntry) => SessionDirectorWiring | undefined {
   const { config, env } = options
 
-  const director: DirectorPort =
+  const liveKitCredentials =
     config.mode === 'canned'
-      ? createCallbackDirector(
-          (input) => ({
-            speaker: input.eligiblePersonas[0] ?? 'manager',
-            cue: 'neutral',
-            closure: 'none',
-          }),
-          { modelId: config.model },
-        )
-      : buildLiveKitDirector(config, env, options.createDirector)
+      ? undefined
+      : {
+          apiKey: requireLiveEnv(env, 'LIVEKIT_API_KEY'),
+          apiSecret: requireLiveEnv(env, 'LIVEKIT_API_SECRET'),
+          baseUrl:
+            optionalLiveEnv(env, 'LIVEKIT_INFERENCE_URL') ?? LIVEKIT_INFERENCE_DEFAULT_BASE_URL,
+        }
 
   return (task: TaskEntry): SessionDirectorWiring | undefined => {
     if (task.mode !== 'session' || task.session === undefined) return undefined
@@ -56,6 +54,24 @@ export function createDirectorFactory(
 
     const persona = personaById(task.session.personaId)
     const personaCopy = personaVariant(persona, locale)
+    const director: DirectorPort =
+      liveKitCredentials === undefined
+        ? createCallbackDirector(
+            (input) => ({
+              speaker: input.eligiblePersonas[0] ?? 'manager',
+              cue: 'neutral',
+              closure: 'none',
+            }),
+            { modelId: config.model },
+          )
+        : (options.createDirector ?? createLiveKitDirector)({
+            ...liveKitCredentials,
+            model: config.model,
+            ...(config.deadlineMs === undefined ? {} : { deadlineMs: config.deadlineMs }),
+            ...(config.responseFormat === undefined
+              ? {}
+              : { responseFormat: config.responseFormat }),
+          })
 
     return {
       director,
@@ -85,28 +101,4 @@ export function createDirectorFactory(
       ...(config.deadlineMs === undefined ? {} : { deadlineMs: config.deadlineMs }),
     }
   }
-}
-
-function buildLiveKitDirector(
-  config: DirectorRegistration,
-  env: NodeJS.ProcessEnv,
-  createDirector: DirectorFactoryOptions['createDirector'],
-): DirectorPort {
-  const apiKey = requireLiveEnv(env, 'LIVEKIT_API_KEY')
-  const apiSecret = requireLiveEnv(env, 'LIVEKIT_API_SECRET')
-  const baseUrl =
-    optionalLiveEnv(env, 'LIVEKIT_INFERENCE_URL') ?? LIVEKIT_INFERENCE_DEFAULT_BASE_URL
-
-  const adapterOptions: DirectorLlmAdapterOptions = {
-    apiKey,
-    apiSecret,
-    model: config.model,
-    baseUrl,
-    ...(config.deadlineMs === undefined ? {} : { deadlineMs: config.deadlineMs }),
-    ...(config.responseFormat === undefined ? {} : { responseFormat: config.responseFormat }),
-  }
-
-  return createDirector === undefined
-    ? createLiveKitDirector(adapterOptions)
-    : createDirector(adapterOptions)
 }

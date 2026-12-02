@@ -579,7 +579,25 @@ describe('executeRun trial budget wiring', () => {
         repoRoot,
         manifest: sessionManifest([SESSION_TASK_ID]),
         wallClock: fixedWallClock,
-        providerFactory: () => hangingProvider(),
+        providerFactory: () => ({
+          kind: 'canned',
+          label: 'slow-session',
+          async *complete(_request, options) {
+            await new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, 45_000)
+              options?.signal?.addEventListener(
+                'abort',
+                () => {
+                  clearTimeout(timer)
+                  resolve()
+                },
+                { once: true },
+              )
+            })
+            if (options?.signal?.aborted) return
+            yield { text: 'Okay.', done: true }
+          },
+        }),
       }),
     )
 
@@ -1198,7 +1216,48 @@ describe('executeRun simulated-user, directorFactory and axisPassMetrics wiring'
           },
         }),
       ).rejects.toThrow('simulated-user task en-sim-coop requires simulatedUserProviderFactory')
-      expect(createdPersonaProviders).toBe(1)
+      expect(createdPersonaProviders).toBe(0)
+
+      await expect(
+        executeRun({
+          repoRoot: tempRoot,
+          manifest: simManifest(),
+          grader: {
+            id: 'axis-grader',
+            kind: 'code',
+            version: '1.0.0',
+            async score() {
+              return {}
+            },
+          },
+          wallClock: fixedWallClock,
+          providerFactory: () => {
+            createdPersonaProviders += 1
+            return recordingProvider()
+          },
+          simulatedUserProviderFactory: () => recordingProvider(),
+        }),
+      ).rejects.toThrow('manifest registers director, which requires directorFactory')
+      expect(createdPersonaProviders).toBe(0)
+
+      await expect(
+        executeRun({
+          repoRoot: tempRoot,
+          manifest: simManifest(),
+          grader: {
+            id: 'axis-grader',
+            kind: 'code',
+            version: '1.0.0',
+            async score() {
+              return {}
+            },
+          },
+          wallClock: fixedWallClock,
+          providerFactory: () => recordingProvider(),
+          simulatedUserProviderFactory: () => recordingProvider(),
+          directorFactory: () => undefined,
+        }),
+      ).rejects.toThrow('directorFactory returned undefined for single-persona task')
 
       const failedDispose = await executeRun({
         repoRoot: tempRoot,
@@ -1232,11 +1291,24 @@ describe('executeRun simulated-user, directorFactory and axisPassMetrics wiring'
             throw new Error('sim dispose blew up')
           },
         }),
+        directorFactory: () => ({
+          director: {
+            modelId: 'canned-director',
+            async decide() {
+              return { speaker: 'manager', cue: 'neutral', closure: 'none' }
+            },
+          },
+          phases: [{ id: 'opening_pushback', goal: 'G', resistance: 'R', exitSignal: 'E' }],
+          buildInput: (ctx) => ctx,
+          renderCue: (stage) => stage.cue,
+        }),
       })
       expect(failedDispose.result.summary.failedTrials).toBe(2)
       expect(
         failedDispose.result.trials.every((t) => !t.ok && t.error === 'sim dispose blew up'),
       ).toBe(true)
+      expect(failedDispose.transcripts).toHaveLength(2)
+      expect(failedDispose.result.transcripts).toHaveLength(2)
     } finally {
       rmSync(tempRoot, { recursive: true, force: true })
     }

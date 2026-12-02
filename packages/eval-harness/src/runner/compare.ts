@@ -81,6 +81,11 @@ export function compareRunResults(baseline: RunResult, candidate: RunResult): Co
       baseline: baseline.manifest.provider,
       candidate: candidate.manifest.provider,
     },
+    {
+      label: 'simulated user registration',
+      baseline: baseline.manifest.simulatedUser ?? null,
+      candidate: candidate.manifest.simulatedUser ?? null,
+    },
   ]
 
   for (const check of definitionChecks) {

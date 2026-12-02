@@ -23,15 +23,18 @@ export function buildV1CodeFactScores(
     hasDirectorEvents
   if (!isV1Trial) return []
 
-  const bucketOk =
-    execution.result.invariants.find((inv) => inv.id === 'greeting.bucket_a_isolated')?.ok ?? false
+  const directDiag = execution.v1DiagnosticsByTrial?.[trialId]
+  const bucketInvariant = execution.result.invariants.find(
+    (inv) => inv.id === 'greeting.bucket_a_isolated',
+  )
   const v1 =
-    execution.v1DiagnosticsByTrial?.[trialId] ??
+    directDiag ??
     computeTrialV1Metrics({
       scenarioId: task.session.scenarioId,
       records: transcript.records,
-      bucketAIsolation: { ok: bucketOk },
+      bucketAIsolation: { ok: bucketInvariant?.ok ?? false },
     })
+  const emitBucketIsolation = directDiag !== undefined || bucketInvariant !== undefined
 
   return [
     {
@@ -46,12 +49,16 @@ export function buildV1CodeFactScores(
       value: v1.hotPathDirectorBlocks,
       status: 'graded',
     },
-    {
-      metric: 'greeting.bucket_a_isolation',
-      kind: 'boolean',
-      value: v1.bucketAIsolated,
-      status: 'graded',
-    },
+    ...(emitBucketIsolation
+      ? [
+          {
+            metric: 'greeting.bucket_a_isolation',
+            kind: 'boolean' as const,
+            value: v1.bucketAIsolated,
+            status: 'graded' as const,
+          },
+        ]
+      : []),
     {
       metric: 'session.ended_by_wrap_up',
       kind: 'boolean',
