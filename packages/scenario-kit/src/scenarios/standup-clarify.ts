@@ -1,12 +1,6 @@
 import { defineScenario } from '../scenario.js'
 import { scriptedUser } from './helpers.js'
 
-/**
- * Peer colleague clarifies an ambiguous ticket after the daily stand-up.
- *
- * The register is informal in both languages. `fr-CA` uses Québécois workplace
- * vocabulary and a slightly more direct peer register.
- */
 export const standupClarifyScenario = defineScenario({
   id: 'clarify-task-in-standup',
   version: '1.0.0',

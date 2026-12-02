@@ -13,15 +13,6 @@ import {
   liveKitModelLabel,
 } from './livekit-inference.adapter.js'
 
-/**
- * LiveKit Inference Director adapter (V1 D3).
- *
- * Non-streaming, strict JSON, temperature 0 and a bounded deadline. It reuses
- * the project's LiveKit credentials and minting code, so V1 adds no vendor.
- * The adapter owns transport only; prompt and validation stay in
- * `@rp/director`.
- */
-
 export const DIRECTOR_MAX_COMPLETION_TOKENS = 96
 export const DIRECTOR_DEFAULT_DEADLINE_MS = 2_000
 
@@ -37,13 +28,10 @@ export interface DirectorLlmTelemetry {
 export interface DirectorLlmAdapterOptions {
   readonly apiKey: string
   readonly apiSecret: string
-  /** LiveKit Inference model id. Defaults to the product Gemma model. */
   readonly model?: string
   readonly baseUrl?: string
   readonly fetchImpl?: typeof fetch
-  /** Hard deadline for one decision. Defaults to 2,000 ms. */
   readonly deadlineMs?: number
-  /** Override the guided-decoding mode; tests and a rejected schema probe. */
   readonly responseFormat?: DirectorResponseFormat
   readonly onTiming?: (telemetry: DirectorLlmTelemetry) => void
   readonly now?: () => number

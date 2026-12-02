@@ -1,11 +1,5 @@
 import { definePersona } from '../persona.js'
 
-/**
- * Manager persona. Direct, concise and deadline-focused, but not cold.
- *
- * Same identity in every locale; only the name, voice copy, formality and
- * regional conventions change.
- */
 export const managerPersona = definePersona({
   id: 'manager',
   version: '1.0.0',

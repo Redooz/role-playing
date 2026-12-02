@@ -5,14 +5,6 @@ import {
   type DirectorDecision,
 } from './contracts.js'
 
-/**
- * Strict Director output parser (V1 D3).
- *
- * Validation is code, not trust: the model may return unknown personas, an
- * undeclared phase, a backwards phase move, a long note or malformed JSON, and
- * every one is a typed failure the session records as `director.fallback`.
- */
-
 export type DirectorParseFailure = 'invalid_json' | 'invalid_decision'
 
 export class DirectorParseError extends Error {
@@ -96,10 +88,6 @@ function assertMonotonicPhase(nextPhase: string, context: DirectorParseContext):
   }
 }
 
-/**
- * Collapse a note to one plain-text phrase and strip Markdown, control and
- * emoji noise. Empty after cleaning is omitted, never an error.
- */
 export function sanitizeCueNote(note: string | undefined): string | undefined {
   if (note === undefined) return undefined
   const cleaned = stripControlCharacters(note)
@@ -110,7 +98,6 @@ export function sanitizeCueNote(note: string | undefined): string | undefined {
   return cleaned === '' ? undefined : cleaned
 }
 
-/** Drop ASCII control characters without a control-character regex. */
 function stripControlCharacters(text: string): string {
   let result = ''
   for (const character of text) {
@@ -120,7 +107,6 @@ function stripControlCharacters(text: string): string {
   return result
 }
 
-/** Stable cue order for tests and future calibration tooling. */
 export const DIRECTOR_CUE_ORDER: readonly DirectorCue[] = [
   'push_back',
   'probe',

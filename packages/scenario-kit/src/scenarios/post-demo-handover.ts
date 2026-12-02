@@ -1,14 +1,6 @@
 import { defineScenario } from '../scenario.js'
 import { scriptedUser } from './helpers.js'
 
-/**
- * Two-persona handover after a client demo (M3c P5).
- *
- * The demo is over and the client has left. The manager owns the rollout and
- * client communication; the peer owns the follow-up notes and action list.
- * Every responsibility the speaker labels rely on is written as a scenario fact
- * or a persona-scoped objective, so ownership is data rather than inference.
- */
 export const postDemoHandoverScenario = defineScenario({
   id: 'post-demo-handover',
   version: '1.0.0',

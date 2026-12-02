@@ -1,27 +1,11 @@
-/**
- * BCP 47 locale tags (M2 D1).
- *
- * The product distinguishes the **base language** (`en` or `fr`) from the
- * **locale** (`en`, `fr`, `en-GB`, `fr-CA`). Base language drives task layout,
- * routing and Jev; locale drives persona copy, spelling, vocabulary and
- * regional conventions.
- *
- * `en-UK` is not the region tag the product means; the valid tag is `en-GB`.
- * Intl accepts `en-UK` syntactically, so it is rejected explicitly rather than
- * silently mapped: a wrong tag must fail, never fall back to another locale.
- */
-
-/** Locales seeded by M2. The schema supports more; each new one needs its own copy and labels. */
 export const SEEDED_LOCALES = ['en', 'fr', 'en-GB', 'fr-CA'] as const
 
 export type SeededLocale = (typeof SEEDED_LOCALES)[number]
 
-/** Base languages the product supports. */
 export const BASE_LANGUAGES = ['en', 'fr'] as const
 
 export type BaseLanguage = (typeof BASE_LANGUAGES)[number]
 
-/** A canonical BCP 47 locale tag. */
 export type LocaleTag = string
 
 export class LocaleTagError extends Error {
@@ -34,15 +18,10 @@ export class LocaleTagError extends Error {
   }
 }
 
-/** True when `tag` is one of the product's base languages. */
 export function isBaseLanguage(value: string): value is BaseLanguage {
   return (BASE_LANGUAGES as readonly string[]).includes(value)
 }
 
-/**
- * Canonicalize a BCP 47 tag. Throws {@link LocaleTagError} on a tag that does
- * not parse, on `en-UK`, and on a tag whose language is not `en` or `fr`.
- */
 export function canonicalizeLocale(tag: string): LocaleTag {
   const trimmed = tag.trim()
   if (trimmed === '') throw new LocaleTagError(tag, 'a locale tag must not be empty')
@@ -75,7 +54,6 @@ export function canonicalizeLocale(tag: string): LocaleTag {
   return canonical
 }
 
-/** Non-throwing form of {@link canonicalizeLocale}. */
 export function tryCanonicalizeLocale(tag: string): LocaleTag | undefined {
   try {
     return canonicalizeLocale(tag)
@@ -84,17 +62,14 @@ export function tryCanonicalizeLocale(tag: string): LocaleTag | undefined {
   }
 }
 
-/** Base language (`en` or `fr`) of a canonical locale tag. */
 export function baseLanguageOfLocale(tag: string): string {
   return new Intl.Locale(tag).language
 }
 
-/** True when the locale's base language matches `language`. */
 export function localeMatchesLanguage(locale: string, language: BaseLanguage): boolean {
   return baseLanguageOfLocale(locale) === language
 }
 
-/** Canonical tag equality. */
 export function sameLocale(left: string, right: string): boolean {
   return canonicalizeLocale(left) === canonicalizeLocale(right)
 }

@@ -1,18 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import type { TextModelChunk, TextModelRequest, TextModelUsage } from '@rp/session-core'
 
-/**
- * Shared OpenAI-compatible chat-completions streaming (M1 D6).
- *
- * Groq and OpenRouter both expose this wire shape. The adapter-specific files
- * supply the base URL, model, headers and error type; the SSE parsing, usage
- * extraction and timing boundary live here once.
- *
- * The caller must keep the API key out of every label and error message.
- */
-
 export interface TextRequestTiming {
-  /** Present when the request carries a `requestId` in its metadata. */
   readonly requestId?: string
   readonly requestStartedAt: number
   readonly responseHeadersAt?: number
@@ -29,7 +18,6 @@ export interface CreateProviderErrorOptions {
 
 export type CreateProviderError = (message: string, options?: CreateProviderErrorOptions) => Error
 
-/** Fixed generation profile sent with a persona request (M2 D3). */
 export interface OpenAiGenerationOptions {
   readonly temperature?: number
   readonly topP?: number
@@ -47,11 +35,8 @@ export interface OpenAiCompatibleStreamOptions {
   readonly fetchImpl: typeof fetch
   readonly onTiming: ((timing: TextRequestTiming) => void) | undefined
   readonly now: () => number
-  /** Provider name used in error messages, for example `Groq`. */
   readonly providerName: string
-  /** Extra request headers, merged after the standard ones. */
   readonly headers?: Readonly<Record<string, string>>
-  /** Optional generation parameters. Omitted fields are not sent. */
   readonly generation?: OpenAiGenerationOptions
   readonly createError: CreateProviderError
 }
@@ -191,7 +176,6 @@ export async function* streamOpenAiCompatible(
   }
 }
 
-/** Map the internal generation profile to the provider's snake_case fields. */
 export function bodyForGeneration(
   generation: OpenAiGenerationOptions | undefined,
 ): Record<string, number | string | boolean> {

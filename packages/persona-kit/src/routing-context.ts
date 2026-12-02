@@ -10,24 +10,9 @@ import { personaVariant } from './lookup.js'
 import { tokens, unique } from './keywords.js'
 import { ownershipFromFacts, ownershipFromObjectives } from './ownership.js'
 
-/**
- * Build the public routing context for a multi-persona session turn.
- *
- * The context is derived only from scenario, persona and conversation data
- * that the learner can already see. Gold labels never enter it. The builder is
- * pure: the caller supplies the turn id, the committed history and the
- * scenario version.
- *
- * Persona objectives come from the scenario's scoped objectives in a
- * multi-persona variant and fall back to that persona's registered goals when
- * a scenario has no scoped objective. Existing M2 single-persona data keeps
- * using every applicable objective.
- */
-
 export interface SessionRoutingMessage {
   readonly role: 'user' | 'assistant'
   readonly content: string
-  /** Present on assistant messages in a multi-persona session. */
   readonly personaId?: string
 }
 
@@ -39,7 +24,6 @@ export interface BuildSessionRoutingContextOptions {
   readonly messages: readonly SessionRoutingMessage[]
 }
 
-/** Concrete terms for a scenario objective; explicit keywords win. */
 export function routingKeywordsForObjective(
   objective: ScenarioObjective,
   lang: 'en' | 'fr',
@@ -94,7 +78,6 @@ function routingPersona(
   }
 }
 
-/** Build and validate one turn's public routing context. */
 export function buildSessionRoutingContext(
   options: BuildSessionRoutingContextOptions,
 ): RoutingContext {

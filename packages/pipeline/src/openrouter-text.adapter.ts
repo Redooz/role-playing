@@ -11,30 +11,9 @@ import {
   type TextRequestTiming,
 } from './openai-compatible.js'
 
-/**
- * OpenRouter text adapter — probe/comparison use.
- *
- * OpenRouter exposes an OpenAI-compatible chat-completions endpoint. This
- * adapter exists so a model can be measured against the same session driver and
- * latency bench as the fixed Groq persona model. It is **not** the persona path:
- * the product model stays `openai/gpt-oss-20b` on Groq (M1 D6 and AGENTS.md).
- *
- * The API key arrives from the composition root and never appears in a label,
- * log line or error message.
- */
-
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 export const OPENROUTER_PROBE_MODEL = 'google/gemma-4-31b-it'
 
-/**
- * Generation profile for the OpenRouter persona probe.
- *
- * The reasoning parameters are deliberately omitted: on OpenRouter they route
- * the Groq endpoint to the `flex` service tier, which rate-limits small bursts
- * even at a two-second gap. The model still reasons; the adapter reads only the
- * final content channel, so reasoning never reaches the transcript. The larger
- * token cap leaves room for reasoning before the spoken reply.
- */
 export const OPENROUTER_GENERATION_PARAMETERS: OpenAiGenerationOptions = {
   temperature: 0.6,
   topP: 0.95,
@@ -45,16 +24,12 @@ export type OpenRouterRequestTiming = TextRequestTiming
 
 export interface OpenRouterTextModelOptions {
   readonly apiKey: string
-  /** OpenRouter model id, for example `google/gemma-4-31b-it`. */
   readonly model: string
-  /** Override for tests or a proxy. */
   readonly baseUrl?: string
   readonly fetchImpl?: typeof fetch
   readonly onTiming?: (timing: OpenRouterRequestTiming) => void
   readonly now?: () => number
-  /** Sent as `X-Title`; OpenRouter uses it for attribution. */
   readonly appName?: string
-  /** Override the fixed generation profile (tests or a probe only). */
   readonly generation?: OpenAiGenerationOptions
 }
 

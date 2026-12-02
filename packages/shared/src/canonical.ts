@@ -1,22 +1,13 @@
 import { createHash } from 'node:crypto'
 
-/**
- * Deterministic JSON serialization with a stable key order.
- *
- * The eval contract (M0 D3) requires that replaying the same manifest twice
- * produces byte-identical normalized transcripts, so every value that ends up in a
- * transcript or in a canned-provider cache key goes through this function.
- */
 export function canonicalJson(value: unknown): string {
   return serialize(value, new Set())
 }
 
-/** SHA-256 of the canonical JSON form of `value`, as lowercase hex. */
 export function hashValue(value: unknown): string {
   return sha256Hex(canonicalJson(value))
 }
 
-/** SHA-256 of a string, as lowercase hex. */
 export function sha256Hex(input: string): string {
   return createHash('sha256').update(input, 'utf8').digest('hex')
 }

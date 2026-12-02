@@ -1,12 +1,5 @@
 import type { DirectorInput } from './contracts.js'
 
-/**
- * Compact Director prompt builder (V1 D3).
- *
- * The prompt is a pure function of its input: no clock, no random source, no
- * provider. It asks for one strict JSON object with no chain-of-thought so the
- * background call stays inside its latency budget.
- */
 export function buildDirectorPrompt(input: DirectorInput): string {
   const personas = input.personas
     .map((persona) => `${persona.id} (${persona.displayName}, ${persona.role}): ${persona.stance}`)

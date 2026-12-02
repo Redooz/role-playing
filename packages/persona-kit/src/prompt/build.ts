@@ -23,21 +23,6 @@ import {
 } from './version.js'
 import { renderGemmaPacks } from './template-gemma.js'
 
-/**
- * Deterministic persona prompt builder (M2 D3).
- *
- * The prompt is split into two packs:
- *
- * - **A, greeting pack** — identity, scene, language/locale and the opening
- *   constraint. Enough to produce the first turn and nothing else.
- * - **B, session pack** — goals, boundaries, style, scenario facts, objectives
- *   and examples.
- *
- * The first turn uses A only; later turns use A + B. That makes the first-word
- * path independent of the rest of the scenario: delaying or removing B cannot
- * change a byte of A.
- */
-
 export interface PromptSystemMessage {
   readonly role: 'system'
   readonly content: string
@@ -47,15 +32,9 @@ export interface BuildPersonaPromptOptions {
   readonly persona: PersonaSpec
   readonly scenario: ScenarioSpec
   readonly locale: string
-  /**
-   * Pinned `YYYY-MM-DD` date from the run manifest. Never `Date.now()`: the
-   * prompt hash must be reproducible.
-   */
   readonly currentDate: string
   readonly reasoningEffort?: ReasoningEffort
-  /** Prompt family. Defaults to the pinned Groq `harmony` style. */
   readonly style?: PromptStyle
-  /** Override only in tests; production uses the style's template constant. */
   readonly promptVersion?: string
 }
 
@@ -63,11 +42,8 @@ export interface BuiltPersonaPrompt {
   readonly promptVersion: string
   readonly promptHash: string
   readonly locale: string
-  /** Prompt family used to render this prompt. */
   readonly style: PromptStyle
-  /** Pack A only, without the Harmony header. */
   readonly greetingPack: string
-  /** Pack B only, without the header or pack A. */
   readonly sessionPack: string
   readonly greetingSystemPrompt: string
   readonly sessionSystemPrompt: string
@@ -86,7 +62,6 @@ export class PromptVariantError extends Error {
 
 const PINNED_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** Build the two context packs and their hashes. Pure. */
 export function buildPersonaPrompt(options: BuildPersonaPromptOptions): BuiltPersonaPrompt {
   if (!PINNED_DATE.test(options.currentDate)) {
     throw new PromptVariantError(

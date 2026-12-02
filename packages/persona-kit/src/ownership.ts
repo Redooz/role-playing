@@ -2,21 +2,8 @@ import type { RoutingOwner } from '@rp/routing-policy'
 import type { ScenarioVariant } from '@rp/scenario-kit'
 import { normalizeKeywordText, tokens, unique } from './keywords.js'
 
-/**
- * Parse scenario ownership facts into public routing state (M3d D1).
- *
- * A fact owns a topic only when it names one persona and one responsibility in
- * one sentence, for example "Sam owns the action list" or "Samir est
- * responsable de la liste d'actions". A context fact such as "the demo was on
- * Thursday" stays context: it creates no owner.
- *
- * This module reads scenario data and persona names only. It never reads a
- * golden label, a task file or a transcript.
- */
-
 export interface OwnershipPerson {
   readonly personaId: string
-  /** Display name and aliases; the first name is enough in these scenarios. */
   readonly names: readonly string[]
 }
 
@@ -80,7 +67,6 @@ export class ConflictingOwnershipError extends Error {
   }
 }
 
-/** A marker that says the sentence intends to assign a responsibility. */
 const OWNERSHIP_MARKER = /\b(?:owns|responsible|responsable)\b|\ben charge\b/iu
 
 const EN_OWNERSHIP = /^(?<name>.+?) (?:owns|is responsible for) (?<topic>.+)$/iu
@@ -141,7 +127,6 @@ function keywordsForTopic(topic: string, lang: 'en' | 'fr'): string[] {
   return keywords.length === 0 ? [normalizeKeywordText(topic, lang)] : keywords
 }
 
-/** Parse every ownership fact in one scenario variant, in fact order. */
 export function ownershipFromFacts(
   variant: ScenarioVariant,
   persons: readonly OwnershipPerson[],
@@ -191,12 +176,6 @@ export function ownershipFromFacts(
   return owners
 }
 
-/**
- * Scoped scenario objectives that name their persona are ownership claims too.
- *
- * A shared objective has no `personaIds`; it describes the learner's goal, not
- * one persona's responsibility, so it creates no owner.
- */
 export function ownershipFromObjectives(
   variant: ScenarioVariant,
   eligiblePersonaIds: readonly string[],

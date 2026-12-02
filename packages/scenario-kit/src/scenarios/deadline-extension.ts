@@ -1,13 +1,6 @@
 import { defineScenario } from '../scenario.js'
 import { scriptedUser } from './helpers.js'
 
-/**
- * Manager asks a junior analyst about a quarterly report due on Friday.
- *
- * Shared identity across locales; the copy, spelling, register and workplace
- * norms change per variant. `en-GB` prefers British spelling and a slightly more
- * indirect register; `fr-CA` uses Québécois workplace vocabulary.
- */
 export const deadlineExtensionScenario = defineScenario({
   id: 'request-deadline-extension',
   version: '1.0.0',

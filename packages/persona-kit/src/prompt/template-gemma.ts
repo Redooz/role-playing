@@ -2,27 +2,6 @@ import { objectivesForPersona, type ScenarioVariant } from '@rp/scenario-kit'
 import { BASE_LANGUAGE_CONVENTIONS, LOCALE_CONVENTIONS, registerConventions } from './version.js'
 import type { PersonaVariant } from '../persona.js'
 
-/**
- * Gemma prompt pack (M2 D3, probe style).
- *
- * Google's Gemma guidance differs from the Harmony-style OpenAI header:
- *
- * - Gemma has no privileged system turn in its Gemma 3 chat template. A system
- *   message is folded into the first user message, so the instructions must
- *   stand on their own as a direct, first-user-message preamble.
- * - Instructions should be short, ordered and non-conflicting. There is no
- *   `analysis`/`commentary`/`final` channel vocabulary to rely on.
- * - A couple of short examples teach the spoken register better than a long
- *   list of abstract rules.
- *
- * The text is still sent as a system message because the OpenAI-compatible
- * gateway needs a role; the server's chat template applies the Gemma fold. The
- * content is what follows the guidance, not the role label.
- *
- * Labels are uppercase plain text rather than Markdown headings so the model is
- * not primed to answer with Markdown.
- */
-
 export interface GemmaPromptInput {
   readonly personaId: string
   readonly persona: PersonaVariant
@@ -122,13 +101,11 @@ export function renderGemmaPacks(input: GemmaPromptInput): GemmaPromptPacks {
   return { greetingPack, sessionPack }
 }
 
-/** Normalise data-provided sentences so the prompt never renders `..` or `?.`. */
 function sentence(text: string): string {
   const trimmed = text.trim().replace(/\.+$/u, '')
   return /[!?…]$/u.test(trimmed) ? trimmed : `${trimmed}.`
 }
 
-/** Capitalise the first letter without lowercasing the rest (French included). */
 function capitalize(text: string): string {
   return text.length === 0 ? text : `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}`
 }

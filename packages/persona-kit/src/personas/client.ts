@@ -1,6 +1,5 @@
 import { definePersona } from '../persona.js'
 
-/** External client: formal, diplomatic, outcome-focused, politely impatient. */
 export const clientPersona = definePersona({
   id: 'client',
   version: '1.0.0',
