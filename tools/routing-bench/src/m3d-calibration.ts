@@ -27,14 +27,6 @@ import {
 } from './m3d-calibration-summary.js'
 import { armVerdict, HOLDOUT_TARGETS, selectHoldoutArm } from './m3d-holdout-verdict.js'
 
-/**
- * M3d offline routing comparison (D3 calibration, D4 holdout).
- *
- * Rebuilds one routing context per labelled learner turn from a recorded
- * reference session, runs both Jev topology arms against it, and writes the
- * matrix, the per-family readings and the exact artifacts. Calibration iterates
- * and adopts nothing; holdout applies the pre-registered selection rule.
- */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const DATASET = 'synthetic-multi-persona-session'
 const TASK_VERSION = 'm3b-v2'
@@ -49,10 +41,6 @@ export interface CalibrationOptions {
   readonly langs: readonly Lang[]
   readonly split: SummarySplit
   readonly rounds: number
-  /**
-   * Results directory of the fixed-rotation reference run per language,
-   * relative to the repository root. One language may share a directory.
-   */
   readonly references: Readonly<Record<Lang, string>>
   readonly resultsRoot: string
   readonly deadlineMs: number
@@ -104,13 +92,6 @@ function parseRounds(argv: readonly string[], split: SummarySplit): number {
   return rounds
 }
 
-/**
- * Parse `--reference`.
- *
- * A single directory applies to every language. `en=<dir>,fr=<dir>` names one
- * per language, which is what a per-language reference run needs; every
- * requested language must then be covered exactly once.
- */
 function parseReferences(
   argv: readonly string[],
   langs: readonly Lang[],
@@ -162,10 +143,6 @@ export function parseOptions(argv: readonly string[]): CalibrationOptions {
   }
 }
 
-/**
- * Transcripts are grouped by language and round; the locale variant is in the
- * task id. A missing round is a hard error, never a shorter run.
- */
 function transcriptPath(referenceDir: string, round: number, lang: string, taskId: string): string {
   return join(referenceDir, 'transcripts', `round-${round}`, lang, `${taskId}.jsonl`)
 }
@@ -176,12 +153,6 @@ interface LanguageTasks {
   readonly expectedContexts: number
 }
 
-/**
- * One routing task per labelled learner turn, rebuilt from the reference log.
- *
- * The reference run is the fixed rotation over the same tasks and rounds; its
- * transcripts are the recorded history, so no persona model is called again.
- */
 async function comparisonTasks(
   lang: Lang,
   split: SummarySplit,

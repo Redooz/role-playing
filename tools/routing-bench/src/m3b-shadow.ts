@@ -18,13 +18,6 @@ import {
 import { SystemClock } from '@rp/shared'
 import { aggregate, costOf, loadHoldoutTasks } from './m3b-shadow-summary.js'
 
-/**
- * M3b shadow comparison, eval only.
- *
- * Runs the det-persona control arm over the holdout tasks and records the three
- * non-live arms after each user turn. Shadow records cannot change a session
- * event; they go to `shadow.jsonl` and a summary. No policy is adopted.
- */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const TASKS_ROOT =
   process.env.M3B_TASKS_ROOT?.trim() ||

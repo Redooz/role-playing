@@ -1,29 +1,9 @@
 import type { RoutingArmLanguageReport } from '@rp/eval-harness'
 
-/**
- * Pre-registered holdout verdicts for the M3d routing comparison (D4).
- *
- * The target readings, floors and selection order are frozen in
- * `docs/plans/m3d-plan-routing-contract.md` and in the D4 row of
- * `evals/decisions.md` before the run. Nothing here is computed from the run it
- * judges: the floors come from the pre-registered minimum detectable effect over
- * the fixed-rotation baseline, and the incumbent readings from the recorded
- * `m3b-v2-det-persona-*-r3` runs.
- *
- * The offline comparison measures routing decisions against the same golden
- * speaker labels the session runs score, so the session metric names map onto
- * the class readings: `required_speaker_rate` is the completed `speak` class
- * rate, `silence_appropriate_rate` the completed `silence` class rate.
- */
-
 export interface HoldoutTargets {
-  /** Pre-registered speak floor for this language. */
   readonly speakFloor: number
-  /** Absolute silence floor, the same in both languages. */
   readonly silenceFloor: number
-  /** Recorded `det-persona` speak rate on the same holdout tasks. */
   readonly incumbentSpeakRate: number
-  /** Recorded `det-persona` silence rate on the same holdout tasks. */
   readonly incumbentSilenceRate: number
 }
 
@@ -62,7 +42,6 @@ export interface ArmVerdict {
   readonly p95Ms: number | null
   readonly fallbackRate: number | null
   readonly checks: readonly VerdictCheck[]
-  /** Every check passed. An incomplete run is never adoptable. */
   readonly adoptable: boolean
   readonly reasons: readonly string[]
 }
@@ -82,7 +61,6 @@ interface Requirement {
   readonly id: VerdictCheck['id']
   readonly metric: RateMetric
   readonly required: number
-  /** True for the incumbent floor, which is reported only when the target passed. */
   readonly incumbent: boolean
 }
 
@@ -96,13 +74,6 @@ function describe(metric: RateMetric, actual: number | null, required: number, i
   return `${metric} rate ${actual.toFixed(3)} is below ${floor}`
 }
 
-/**
- * One arm's readings against the frozen holdout targets for one language.
- *
- * The target floor is the binding adoption check. The incumbent reading is kept
- * as its own check so a future floor change cannot silently drop it, but its
- * reason is only reported when the target itself passed: one miss, one reason.
- */
 export function armVerdict(arm: RoutingArmLanguageReport, targets: HoldoutTargets): ArmVerdict {
   const rates: Readonly<Record<RateMetric, number | null>> = {
     speak: arm.classes.speak.rate,
@@ -182,15 +153,10 @@ export function armVerdict(arm: RoutingArmLanguageReport, targets: HoldoutTarget
 
 export interface ArmRanking {
   readonly armId: string
-  /** Worst speak rate across languages: higher is better. */
   readonly worstSpeakRate: number
-  /** Worst silence rate across languages: higher is better. */
   readonly worstSilenceRate: number
-  /** Total cost over total completed decisions: lower is better. */
   readonly costPerDecision: number
-  /** Worst p95 across languages: lower is better. */
   readonly worstP95Ms: number
-  /** Worst fallback rate across languages: lower is better. */
   readonly worstFallbackRate: number
 }
 
@@ -201,7 +167,6 @@ export interface HoldoutSelection {
   readonly reason: string
 }
 
-/** The frozen order: worst speak, worst silence, cost, worst p95, worst fallback. */
 function compareRanking(left: ArmRanking, right: ArmRanking): number {
   if (left.worstSpeakRate !== right.worstSpeakRate) {
     return right.worstSpeakRate - left.worstSpeakRate
@@ -219,16 +184,25 @@ function compareRanking(left: ArmRanking, right: ArmRanking): number {
   return left.armId.localeCompare(right.armId)
 }
 
-/** A list of readings, or null when any one of them cannot be read. */
 function readable(values: readonly (number | null)[]): readonly number[] | null {
   return values.every((value): value is number => value !== null) ? values : null
 }
 
 function rankingOf(armId: string, verdicts: readonly ArmVerdict[]): ArmRanking | null {
+  const speakRates = readable(verdicts.map((verdict) => verdict.speakRate))
+  const silenceRates = readable(verdicts.map((verdict) => verdict.silenceRate))
   const p95 = readable(verdicts.map((verdict) => verdict.p95Ms))
   const fallback = readable(verdicts.map((verdict) => verdict.fallbackRate))
   const costs = readable(verdicts.map((verdict) => verdict.costPerDecision))
-  if (p95 === null || fallback === null || costs === null) return null
+  if (
+    speakRates === null ||
+    silenceRates === null ||
+    p95 === null ||
+    fallback === null ||
+    costs === null
+  ) {
+    return null
+  }
 
   const completed = verdicts.reduce((total, verdict) => total + verdict.completed, 0)
   const spend = verdicts.reduce(
@@ -237,15 +211,14 @@ function rankingOf(armId: string, verdicts: readonly ArmVerdict[]): ArmRanking |
   )
   return {
     armId,
-    worstSpeakRate: Math.min(...verdicts.map((verdict) => verdict.speakRate as number)),
-    worstSilenceRate: Math.min(...verdicts.map((verdict) => verdict.silenceRate as number)),
+    worstSpeakRate: Math.min(...speakRates),
+    worstSilenceRate: Math.min(...silenceRates),
     costPerDecision: spend / completed,
     worstP95Ms: Math.max(...p95),
     worstFallbackRate: Math.max(...fallback),
   }
 }
 
-/** The languages the frozen rule requires before an arm can be adopted. */
 const REQUIRED_LANGUAGES: readonly ArmVerdict['lang'][] = ['en', 'fr']
 
 function coversEveryRequiredLanguage(list: readonly ArmVerdict[]): boolean {
@@ -253,7 +226,6 @@ function coversEveryRequiredLanguage(list: readonly ArmVerdict[]): boolean {
   return REQUIRED_LANGUAGES.every((lang) => seen.has(lang))
 }
 
-/** Group verdicts by arm, in first-seen order. */
 function groupByArm(verdicts: readonly ArmVerdict[]): Map<string, ArmVerdict[]> {
   const byArm = new Map<string, ArmVerdict[]>()
   for (const verdict of verdicts) {
@@ -264,14 +236,6 @@ function groupByArm(verdicts: readonly ArmVerdict[]): Map<string, ArmVerdict[]> 
   return byArm
 }
 
-/**
- * Apply the frozen selection rule across languages.
- *
- * An arm is adoptable only when it has a verdict for both languages and every
- * verdict is adoptable. A single adoptable arm is adopted without ranking. With
- * two, the worse language on each rate decides, then cost, p95 and fallback
- * rate. With no adoptable arm, nothing is adopted and no arm is a winner.
- */
 export function selectHoldoutArm(verdicts: readonly ArmVerdict[]): HoldoutSelection {
   const adoptable: [string, ArmVerdict[]][] = []
   for (const [armId, list] of groupByArm(verdicts)) {

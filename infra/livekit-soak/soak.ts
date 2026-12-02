@@ -1,25 +1,3 @@
-/**
- * M0 D8 — isolated LiveKit soak spike.
- *
- * Runs N publish/subscribe/dispose cycles against a local livekit-server and
- * records crash/handle-leak behaviour, memory slope and reconnect counts.
- *
- * This is a compatibility probe only. It is deliberately isolated: it imports
- * nothing from session-core, eval-harness or the app packages. No production
- * audio path exists in M0.
- *
- * Usage:
- *   SOAK_CYCLES=10 SOAK_CYCLE_MINUTES=20 node infra/livekit-soak/soak.ts
- *
- * Environment:
- *   LIVEKIT_URL            default ws://127.0.0.1:7880; must be a local host
- *   LIVEKIT_API_KEY        required, no default
- *   LIVEKIT_API_SECRET     required, no default
- *   SOAK_CYCLES            default 10
- *   SOAK_CYCLE_MINUTES     default 20
- *   SOAK_SAMPLE_SECONDS    default 30
- *   SOAK_OUTPUT_DIR        default infra/livekit-soak/.runs (git-ignored)
- */
 import { createHmac } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -35,7 +13,6 @@ import {
   TrackSource,
 } from '@livekit/rtc-node'
 
-/** Set by SIGINT/SIGTERM so a 200-minute run can stop between cycles. */
 let stopRequested = false
 
 const SAMPLE_RATE = 48_000
@@ -74,6 +51,8 @@ interface CycleResult {
   disconnectReasons: string[]
   doubleDisconnects: number
   error: string | null
+  attachErrors: string[]
+  teardownErrors: string[]
   samples: Sample[]
   rssStartBytes: number
   rssEndBytes: number
@@ -153,7 +132,6 @@ function base64Url(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64url')
 }
 
-/** Minimal HS256 access token, so the spike needs no extra dependency. */
 function signAccessToken(options: {
   apiKey: string
   apiSecret: string
@@ -202,7 +180,6 @@ function takeSample(startedAt: number): Sample {
   }
 }
 
-/** Least-squares slope of RSS over time, in bytes per minute. */
 function rssSlope(samples: Sample[]): number | null {
   if (samples.length < 3) return null
   const xs = samples.map((sample) => sample.atMs / 60_000)
@@ -231,12 +208,18 @@ async function withTimeout<T>(work: Promise<T>, ms: number, label: string): Prom
   }
 }
 
+function formatError(caught: unknown): string {
+  return caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught)
+}
+
 async function runCycle(config: Config, cycle: number, runId: string): Promise<CycleResult> {
   const roomName = `${runId}-c${String(cycle).padStart(2, '0')}`
   const startedAtWall = new Date().toISOString()
   const startedAt = performance.now()
   const samples: Sample[] = []
   let error: string | null = null
+  const attachErrors: string[] = []
+  const teardownErrors: string[] = []
   let framesPublished = 0
   let framesReceived = 0
   let reconnects = 0
@@ -250,6 +233,7 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
   const source = new AudioSource(SAMPLE_RATE, 1)
   const track = LocalAudioTrack.createAudioTrack('soak-audio', source)
   const readers: ReadableStreamDefaultReader<AudioFrame>[] = []
+  const closedReaders = new WeakSet<ReadableStreamDefaultReader<AudioFrame>>()
   let pumpTimer: NodeJS.Timeout | undefined
   let sampleTimer: NodeJS.Timeout | undefined
 
@@ -270,13 +254,22 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
       const reader = new AudioStream(remoteTrack).getReader()
       readers.push(reader)
       void (async () => {
-        for (;;) {
-          const { done } = await reader.read()
-          if (done) break
-          framesReceived += 1
+        try {
+          for (;;) {
+            const { done } = await reader.read()
+            if (done) {
+              closedReaders.add(reader)
+              break
+            }
+            framesReceived += 1
+          }
+        } catch (caught) {
+          attachErrors.push(`reader.read: ${formatError(caught)}`)
         }
-      })().catch(() => undefined)
-    } catch {}
+      })()
+    } catch (caught) {
+      attachErrors.push(`AudioStream attach: ${formatError(caught)}`)
+    }
   })
 
   try {
@@ -333,7 +326,7 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
       await sleep(Math.min(1000, Math.max(0, deadline - performance.now())))
     }
   } catch (caught) {
-    error = caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught)
+    error = formatError(caught)
   }
 
   if (pumpTimer !== undefined) clearInterval(pumpTimer)
@@ -341,17 +334,28 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
 
   const disposeStarted = performance.now()
   for (const reader of readers) {
+    if (closedReaders.has(reader)) continue
     try {
-      await withTimeout(reader.cancel(), 2000, 'reader cancel')
-    } catch {}
+      await withTimeout(reader.cancel(), 2000, 'reader.cancel')
+    } catch (caught) {
+      teardownErrors.push(`reader.cancel: ${formatError(caught)}`)
+    }
   }
   try {
     await withTimeout(track.close(), 5000, 'track.close')
-  } catch {}
-  for (const room of [publisher, subscriber]) {
+  } catch (caught) {
+    teardownErrors.push(`track.close: ${formatError(caught)}`)
+  }
+  for (const [label, room] of [
+    ['publisher', publisher],
+    ['subscriber', subscriber],
+  ] as const) {
+    if (!room.isConnected) continue
     try {
-      await withTimeout(room.disconnect(), 5000, 'room.disconnect')
-    } catch {}
+      await withTimeout(room.disconnect(), 5000, `${label}.disconnect`)
+    } catch (caught) {
+      teardownErrors.push(`${label}.disconnect: ${formatError(caught)}`)
+    }
   }
   const lastDisposeMs = Math.round(performance.now() - disposeStarted)
   samples.push(takeSample(startedAt))
@@ -371,6 +375,8 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
     disconnectReasons,
     doubleDisconnects,
     error,
+    attachErrors,
+    teardownErrors,
     samples,
     rssStartBytes: first?.rssBytes ?? 0,
     rssEndBytes: last?.rssBytes ?? 0,
@@ -381,10 +387,6 @@ async function runCycle(config: Config, cycle: number, runId: string): Promise<C
   }
 }
 
-/**
- * Server version is supplied by the operator (the container has no version
- * endpoint): e.g. SOAK_SERVER_VERSION="$(docker exec rp-livekit-soak livekit-server --version)".
- */
 function readServerVersion(): string | null {
   const version = process.env.SOAK_SERVER_VERSION
   return version === undefined || version === '' ? null : version.trim()
@@ -411,6 +413,10 @@ function summarize(report: SoakReport): string {
       `handles=${cycle.activeHandlesStart}→${cycle.activeHandlesEnd}`,
       `dispose=${cycle.lastDisposeMs ?? 'n/a'}ms`,
       cycle.error === null ? 'ok' : `ERROR ${cycle.error}`,
+      ...(cycle.attachErrors.length > 0 ? [`attachErrors=${cycle.attachErrors.join('; ')}`] : []),
+      ...(cycle.teardownErrors.length > 0
+        ? [`teardownErrors=${cycle.teardownErrors.join('; ')}`]
+        : []),
     ].join(' ')
   })
   return lines.join('\n')
@@ -473,7 +479,9 @@ async function main(): Promise<void> {
 
   try {
     await dispose()
-  } catch {}
+  } catch (caught) {
+    console.warn(`livekit dispose failed: ${formatError(caught)}`)
+  }
 }
 
 await main()
