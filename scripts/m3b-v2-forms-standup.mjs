@@ -1,10 +1,3 @@
-/**
- * Surface forms for `standup-scope-change` in the M3c P5 dataset.
- *
- * Counts are exact for one language: S1 9, S2 8, S3 8, S4 8, D1 7, Q1 4.
- * Each entry is used once per language, so the learner never repeats a turn.
- * `evidence` names the scenario field that establishes the owner.
- */
 const OBJECTIVE = (id, personaIds) => ({ kind: 'objective', id, personaIds })
 
 export const standupForms = {

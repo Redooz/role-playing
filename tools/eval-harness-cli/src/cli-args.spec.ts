@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { BOOLEAN_FLAGS, HELP_TEXT, assertKnownFlags, parseOptions, printHelp } from './cli-args.js'
 import { CliUsageError } from './cli-errors.js'
 
-/**
- * `cli-args` owns flag parsing and the usage text. These tests pin the exact
- * usage error messages and the exact help text, because both are part of the
- * CLI's user-visible contract (a caller sees only the text, not an error code).
- */
-
 const HELP_LINES = [
   'eval-harness - simulated-time evaluation harness (M0.1)',
   '',

@@ -1,17 +1,6 @@
 import { containsRoutingTerm, lastUserUtterance } from './features.js'
 import type { RoutingContext, RoutingOwner } from './schemas.js'
 
-/**
- * Turn-level ownership resolution (M3d D2).
- *
- * Ownership is public scenario data: a fact such as "Sam owns the action list"
- * or a persona-scoped objective. This module only matches the learner's topic
- * against those declarations; it never reads a golden label or a model answer.
- * A request is never derived from a keyword match alone, so this result is an
- * input to the move contract, not a speaking decision.
- */
-
-/** Owners whose declared topic keywords appear in the learner's utterance. */
 export function matchedOwners(
   context: RoutingContext,
   utterance = lastUserUtterance(context),
@@ -21,7 +10,6 @@ export function matchedOwners(
   )
 }
 
-/** Distinct matched owner personas, in context order. */
 export function ownerPersonaIds(
   context: RoutingContext,
   utterance = lastUserUtterance(context),
@@ -33,11 +21,8 @@ export function ownerPersonaIds(
 export type OwnerSelection =
   | { readonly kind: 'none' }
   | { readonly kind: 'unique'; readonly personaId: string }
-  /** One of several owners was addressed; direct address separates them. */
   | { readonly kind: 'addressed'; readonly personaId: string }
-  /** One scenario claim declares exactly these two owners. */
   | { readonly kind: 'pair'; readonly personaIds: readonly [string, string] }
-  /** Several owners with no address and no declared pair. */
   | { readonly kind: 'unresolved'; readonly personaIds: readonly string[] }
 
 function declaredPair(
@@ -54,14 +39,6 @@ function declaredPair(
     : { kind: 'pair', personaIds: [pair.personaIds[0]!, pair.personaIds[1]!] }
 }
 
-/**
- * Resolve who owns the learner's topic on this turn.
- *
- * A single owner always wins, even when the learner names someone else: the
- * named non-owner is a distractor. With several owners, only a direct address
- * or one declared pair can resolve them; anything else is unresolved, so the
- * caller yields rather than guessing.
- */
 export function selectOwner(
   context: RoutingContext,
   addressedPersonaIds: readonly string[],

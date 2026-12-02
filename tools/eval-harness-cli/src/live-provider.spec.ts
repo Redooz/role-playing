@@ -296,7 +296,6 @@ async function drain(stream: AsyncIterable<TextModelChunk>): Promise<string> {
   return text
 }
 
-/** A model whose first read fails with `error`, without yielding any text. */
 function failingModel(error: unknown, onCall: () => void): TextModelPort {
   return {
     kind: 'live',
@@ -328,7 +327,6 @@ interface CapturedHttp {
   readonly body: { readonly model?: string; readonly stream?: boolean; readonly messages?: unknown }
 }
 
-/** Fake the HTTP layer so the real adapters stream a canned SSE reply. */
 function stubStreamingFetch(): CapturedHttp[] {
   const calls: CapturedHttp[] = []
   vi.stubGlobal(

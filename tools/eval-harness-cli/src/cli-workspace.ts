@@ -7,14 +7,6 @@ import { runResultSchema, type GradesArtifact, type RunResult } from '@rp/eval-h
 import { errorMessage, CliUsageError } from './cli-errors.js'
 import type { EvaluationRun } from '@rp/eval-harness'
 
-/**
- * Local workspace access for the eval-harness CLI.
- *
- * Locates the repository root, stamps its code SHA, and reads/writes the JSON
- * artifacts a run produces. Path and parse failures are `CliUsageError`s; no
- * command reads the environment here.
- */
-
 export function defaultRepoRoot(): string {
   const here = dirname(fileURLToPath(import.meta.url))
   return resolve(here, '..', '..', '..')

@@ -5,14 +5,6 @@ import type { ScenarioVariant } from '@rp/scenario-kit'
 import { createLiveKitDirector } from '@rp/pipeline'
 import type { SessionDirectorContext } from '@rp/session-core'
 
-/**
- * CLI composition for the async Fast Director (V1 D3).
- *
- * Keeps the prompt-input mapping and the adapter construction out of `main.ts`,
- * which stays a thin wiring root. The Director reads the same scenario and
- * persona data the session uses; it never grades anything.
- */
-
 export interface CliDirectorOptions {
   readonly apiKey: string
   readonly apiSecret: string
@@ -30,11 +22,6 @@ export interface CliDirectorWiring {
   readonly renderTurnCue: typeof renderTurnStageDirection
 }
 
-/**
- * V1 wires the Director only for a live, single-persona session whose locale
- * variant declares a phase arc. Two-persona routing stays on jev-central until
- * V4, and canned mode never calls a provider.
- */
 export function shouldCreateCliDirector(input: {
   readonly personaCount: number
   readonly disabled: boolean

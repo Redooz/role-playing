@@ -9,13 +9,6 @@ import type {
 } from '@rp/eval-harness'
 import { createLangfuseObserver } from './langfuse.adapter.js'
 
-/**
- * The Langfuse adapter maps a pure observation plan onto Langfuse/OpenTelemetry
- * spans. These tests replace the transport packages with fakes — no socket is
- * opened — and assert the exact mapping: which span is a generation, where each
- * event hangs, which attributes carry the experiment, and the score payloads.
- */
-
 interface FakeStatus {
   code?: number
   message?: string

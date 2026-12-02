@@ -3,12 +3,6 @@ import { formatViolation, validateTaskTree } from '@rp/eval-harness'
 import { assertKnownFlags } from './cli-args.js'
 import type { CliIo } from './cli-contract.js'
 
-/**
- * The `validate-tasks` command (gate G3).
- *
- * Walks `evals/tasks` and `evals/golden` and prints every violation. Exit 0
- * means a clean tree; 1 means at least one violation.
- */
 export async function validateTasksCommand(
   flags: Map<string, string>,
   repoRoot: string,

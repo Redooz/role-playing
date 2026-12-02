@@ -3,13 +3,6 @@ import type { TurnRequest } from '@rp/session-core'
 import { lastPersonaTurnIndexes } from './features.js'
 import type { RoutingContext } from './schemas.js'
 
-/**
- * Deterministic post-turn comparator from Architecture Plan v5 §3.3.
- *
- * M3a has no interjection, so the `valid interject` key is absent. The final
- * seeded tie-break is a hash of run seed, turn and persona, not a sequence of
- * random draws: it is stable when the input order changes.
- */
 export function compareTurnRequests(
   context: RoutingContext,
   left: TurnRequest,
@@ -34,7 +27,6 @@ export function compareTurnRequests(
   return leftTie.localeCompare(rightTie)
 }
 
-/** Stable sort using the documented comparator; input order is not mutated. */
 export function rankTurnRequests(
   context: RoutingContext,
   requests: readonly TurnRequest[],

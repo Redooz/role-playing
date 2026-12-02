@@ -1,12 +1,3 @@
-/**
- * Small, dependency-free percentile maths for the latency harness.
- *
- * The harness reports p50/p95/p99 because the architecture plan's provisional
- * budgets (§2.4) are expressed as P99 values. At M0 these numbers are recorded
- * only; no budget is frozen until the first real measurement.
- */
-
-/** Descriptive statistics for one workload's measured durations, in milliseconds. */
 export interface PercentileSummary {
   readonly count: number
   readonly min: number
@@ -17,13 +8,6 @@ export interface PercentileSummary {
   readonly p99: number
 }
 
-/**
- * Quantile of an already sorted numeric array, using linear interpolation
- * between the two nearest ranks (the same definition as NumPy's default and
- * R's type 7). Works for any non-empty N, including N = 1.
- *
- * `point` is a fraction in [0, 1]: 0.95 means the 95th percentile.
- */
 export function quantileOfSorted(sorted: readonly number[], point: number): number {
   if (!Number.isFinite(point) || point < 0 || point > 1) {
     throw new RangeError(`Percentile point must be between 0 and 1: ${point}`)
@@ -45,20 +29,10 @@ export function quantileOfSorted(sorted: readonly number[], point: number): numb
   return lower + (upper - lower) * (rank - lowerIndex)
 }
 
-/**
- * Quantile of an unsorted sample. The input is copied before sorting, so the
- * caller's array is never mutated and repeated runs are stable.
- */
 export function percentile(values: readonly number[], point: number): number {
   return quantileOfSorted(sortedFinite(values), point)
 }
 
-/**
- * Summarize a sample of durations (milliseconds) as min/max/mean/p50/p95/p99.
- *
- * Sorting once and computing every percentile from the sorted copy keeps this
- * cheap on large N and avoids relying on a statistics package.
- */
 export function summarizeDurations(values: readonly number[]): PercentileSummary {
   const sorted = sortedFinite(values)
   if (sorted.length === 0) {

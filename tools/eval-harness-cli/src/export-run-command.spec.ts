@@ -16,12 +16,6 @@ import type { CliIo } from './cli-contract.js'
 import { exportRunCommand } from './export-run-command.js'
 import { main } from './cli-main.js'
 
-/**
- * `export-run` rebuilds the in-memory run from the artifacts a finished run
- * wrote and reuses the `run` export path. These tests feed it a real run
- * directory produced once, then vary one artifact at a time.
- */
-
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
 const manifestPath = join(repoRoot, 'evals/manifests/m0-canned-replay.json')
@@ -56,7 +50,6 @@ async function tempDir(): Promise<string> {
   return dir
 }
 
-/** A fresh copy of the recorded run directory, so each test edits its own. */
 async function runDirCopy(): Promise<string> {
   const root = await tempDir()
   const target = join(root, 'm0-canned-replay')

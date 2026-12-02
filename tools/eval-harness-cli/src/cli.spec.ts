@@ -13,7 +13,6 @@ const cliPath = join(here, 'cli.ts')
 const manifestPath = join(repoRoot, 'evals/manifests/m0-canned-replay.json')
 const incompleteManifestPath = join(repoRoot, 'evals/manifests/m0-incomplete-missing-limits.json')
 
-/** Every manifest section the evaluation harness requires (gate G2). */
 const REQUIRED_SECTIONS = [
   'run',
   'tasks',

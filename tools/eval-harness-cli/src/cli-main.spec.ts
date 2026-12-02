@@ -8,13 +8,6 @@ import { HELP_TEXT } from './cli-args.js'
 import { defaultRepoRoot } from './cli-workspace.js'
 import { main, type CliIo } from './cli-main.js'
 
-/**
- * `main` is the CLI boundary: it owns the exit-code map (0 accepted/clean,
- * 1 rejected/inconclusive/violations, 2 usage or configuration) and renders
- * each error class. Dispatch is asserted in process so the coverage belongs to
- * this module, not to a spawned child.
- */
-
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
 const manifestPath = join(repoRoot, 'evals/manifests/m0-canned-replay.json')

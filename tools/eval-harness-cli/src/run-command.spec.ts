@@ -8,14 +8,6 @@ import { createDeterministicInvariantGrader } from '@rp/eval-harness'
 import { main, type CliIo } from './cli-main.js'
 import { runExitCode } from './run-command.js'
 
-/**
- * The `run` command is the composition root of the eval CLI: it validates the
- * pre-registered manifest, refuses to overwrite a previous run, selects the
- * provider and grader from the manifest, and stamps the exit code from the
- * verdict. A live provider or a semantic grader is never built here in tests;
- * the missing-credential paths are asserted instead.
- */
-
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
 const manifestPath = join(repoRoot, 'evals/manifests/m0-canned-replay.json')
@@ -47,7 +39,6 @@ async function readManifest(): Promise<Record<string, unknown>> {
   return JSON.parse(await readFile(manifestPath, 'utf8')) as Record<string, unknown>
 }
 
-/** Write a copy of the M0 manifest with the given top-level sections replaced. */
 async function writeManifest(dir: string, overrides: Record<string, unknown>): Promise<string> {
   const manifest = { ...(await readManifest()), ...overrides }
   const path = join(dir, 'manifest.json')

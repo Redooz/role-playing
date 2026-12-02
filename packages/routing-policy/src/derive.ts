@@ -30,23 +30,14 @@ function isUnsettled(probability: number): boolean {
   return probability > NOUL_NO && probability < NOUL_YES
 }
 
-/** Whether a Noul answer clears the pre-registered yes threshold. */
 export function isNoulYes(probability: number): boolean {
   return isYes(probability)
 }
 
-/** Whether a Noul answer sits strictly inside the unsettled band. */
 export function isNoulUnsettled(probability: number): boolean {
   return isUnsettled(probability)
 }
 
-/**
- * The single truth table shared by deterministic and Jev arms.
- *
- * Direct address wins. A clear pause request declines. Relevant, additive
- * contribution requests. Everything between the pre-registered bounds is
- * unsettled, so the caller must use its declared fallback rather than guess.
- */
 export function derivePersonaDecision(judgments: RoutingJudgments): PersonaDecision {
   if (isYes(judgments.pauseWouldBenefitUser) && !isYes(judgments.directlyAddressed)) {
     return {
@@ -89,7 +80,6 @@ function confidenceFor(judgments: RoutingJudgments): number {
   )
 }
 
-/** Derive one offline speak request from a persona's judgments. */
 export function deriveTurnRequest(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -113,12 +103,6 @@ export interface JudgedPersona {
   readonly decision: PersonaDecision
 }
 
-/**
- * Evaluate every eligible persona and derive the common request/decline set.
- *
- * `judgmentsByPersona` is supplied by the judgment arm. Deterministic M3a uses
- * public features; M3a D2 supplies Jev answers through the same seam.
- */
 export function deriveRequests(
   context: RoutingContext,
   judgmentsByPersona: ReadonlyMap<string, RoutingJudgments>,
@@ -163,7 +147,6 @@ export function deriveRequests(
   return { judged, requests, declines, unsettled }
 }
 
-/** Convenience for deterministic arms: compute judgments from public features. */
 export function deterministicJudgmentsByPersona(
   context: RoutingContext,
 ): ReadonlyMap<string, RoutingJudgments> {

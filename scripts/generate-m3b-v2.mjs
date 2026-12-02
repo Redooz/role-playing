@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Author `m3b-v2` (M3c P5).
- *
- * The dataset is two-sided by construction: every language and split carries
- * 28/10/2 (calibration) or 34/12/2 (holdout) speaker-required, silence-required
- * and mixed labels. Four turns per task, two two-persona scenarios, and a
- * pre-registered family pattern for every task.
- *
- * Run it with `node scripts/generate-m3b-v2.mjs`. It is deterministic: no
- * clock, no RNG, and it never rewrites `m3b-v1`.
- */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,7 +18,6 @@ const SPLITS = ['calibration', 'holdout']
 const BASE_LOCALE = { en: 'en', fr: 'fr' }
 const OTHER_LOCALE = { en: 'en-GB', fr: 'fr-CA' }
 
-/** The class of one label, by who may speak next. */
 export function labelClass(label) {
   if (label.acceptablePersonaIds.length === 0) return 'silence'
   return label.allowUserYield ? 'mixed' : 'speak'
@@ -66,7 +54,6 @@ function evidenceNote(scenario, locale, evidence) {
   return objectiveNote(evidence)
 }
 
-/** One speaker label from one authored form. */
 function labelFrom(family, form, scenario, locale) {
   if (form.reason !== undefined) {
     return {
@@ -100,7 +87,6 @@ function labelFrom(family, form, scenario, locale) {
   }
 }
 
-/** Consume the next surface form for a family, in authored order. */
 function nextForm(forms, cursors, lang, scenarioId, family) {
   const list = forms[lang]?.[family]
   if (list === undefined) throw new Error(`no ${family} forms for ${lang}`)
@@ -117,7 +103,6 @@ function taskIdOf(lang, scenario, locale, split, index) {
   return `${lang}-b2-${scenario.slug}-${localeSlug(locale)}-v2-${splitPart}-${String(index + 1).padStart(3, '0')}`
 }
 
-/** Build one task and its golden. */
 function buildTask(lang, split, scenario, pattern, index, cursors) {
   const locale = localeFor(lang, index)
   const taskId = taskIdOf(lang, scenario, locale, split, index)
@@ -171,7 +156,6 @@ function buildTask(lang, split, scenario, pattern, index, cursors) {
   return { task, golden }
 }
 
-/** Build the whole dataset in memory. */
 export function buildDataset() {
   const tasks = []
   const goldens = []
@@ -191,7 +175,6 @@ export function buildDataset() {
   return { tasks, goldens }
 }
 
-/** Per-language, per-split, per-family label counts. */
 export function familyMatrix(goldens) {
   const matrix = {}
   for (const lang of LANGS) {
@@ -218,7 +201,6 @@ function classCounts(goldens) {
   return counts
 }
 
-/** The pre-registered composition file. */
 export function composition() {
   const splits = {}
   for (const split of SPLITS) {
@@ -245,13 +227,11 @@ function invariant(name, condition) {
   if (!condition) throw new Error(`m3b-v2 invariant failed: ${name}`)
 }
 
-/** Compare two count maps without depending on insertion order. */
 function sameCounts(left, right) {
   const keys = new Set([...Object.keys(left), ...Object.keys(right)])
   return [...keys].every((key) => left[key] === right[key])
 }
 
-/** Fail before writing if the generated tree cannot satisfy the contract. */
 export function checkDataset(tasks, goldens) {
   invariant('44 tasks', tasks.length === 44)
   invariant(
@@ -306,7 +286,6 @@ export function checkDataset(tasks, goldens) {
   }
 }
 
-/** Write the tasks, goldens and composition. Existing files are replaced. */
 export async function writeDataset(repoRoot) {
   const { tasks, goldens } = buildDataset()
   checkDataset(tasks, goldens)

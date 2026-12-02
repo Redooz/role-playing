@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Self-contained annotation CLI for a context-free agent.
- *
- *   node annotate.mjs status   [--lang en|fr]
- *   node annotate.mjs list     [--lang en|fr]
- *   node annotate.mjs next     [--lang en|fr]
- *   node annotate.mjs show     <traceId>
- *   node annotate.mjs submit   <label.json> [--complete] [--dry-run] [--allow-missing-evidence]
- *   node annotate.mjs submit-all <labels-dir> [--complete] [--dry-run]
- *   node annotate.mjs complete-all [--lang en|fr]
- *
- * Global options:
- *   --labels <dir>   label directory (default: labels)
- *   --pass <id>      annotator pass id, used in score IDs + metadata (default: config.defaultPass or p1)
- *
- * A label file is:
- * {
- *   "traceId": "...",
- *   "scores": {
- *     "persona.consistency": { "value": 5, "comment": null },
- *     "language.quality":    { "value": 4, "comment": "..." },
- *     "register.fit":        { "value": 5 },
- *     "response.clarity":    { "value": 5 },
- *     "objective.completion":{"value": 5 }
- *   },
- *   "notes": "..."
- * }
- */
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

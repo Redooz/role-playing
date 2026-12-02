@@ -21,7 +21,6 @@ export interface DeterministicPolicyRun {
   readonly judged: readonly JudgedPersona[]
 }
 
-/** Build a deterministic decision from an arbitrary judgment map. */
 export function buildDeterministicDecision(
   context: RoutingContext,
   topology: RoutingTopology,
@@ -101,7 +100,6 @@ function buildDecision(
   )
 }
 
-/** Central deterministic arm: public features compute a speaker from all eligible personas. */
 export function decideDeterministicCentral(
   context: RoutingContext,
   options: DeterministicPolicyOptions,
@@ -109,7 +107,6 @@ export function decideDeterministicCentral(
   return buildDecision(context, 'central_selection', options.seed)
 }
 
-/** Per-persona deterministic arm: rules produce judgments, code derives requests, then ranks. */
 export function decideDeterministicPersonaRequests(
   context: RoutingContext,
   options: DeterministicPolicyOptions,

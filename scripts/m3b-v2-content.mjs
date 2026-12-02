@@ -1,10 +1,3 @@
-/**
- * Content contract for `m3b-v2` (M3c P5).
- *
- * Two two-persona scenarios, four turns per task, and exact class counts per
- * language and split. The family patterns and the surface-form lists are
- * pre-registered: the generator cannot add, drop or rebalance a turn.
- */
 import { handoverForms } from './m3b-v2-forms-handover.mjs'
 import { standupForms } from './m3b-v2-forms-standup.mjs'
 
@@ -12,13 +5,11 @@ export const DATASET = 'synthetic-multi-persona-session'
 export const VERSION = 'm3b-v2'
 export const LANGS = ['en', 'fr']
 
-/** Classes per split and language. Four turns per task sets the task counts. */
 export const DISTRIBUTION = {
   calibration: { speak: 28, silence: 10, mixed: 2 },
   holdout: { speak: 34, silence: 12, mixed: 2 },
 }
 
-/** Family counts per split, summed over both scenarios. */
 export const FAMILY_DISTRIBUTION = {
   calibration: {
     'TT-S1': 4,
@@ -50,10 +41,6 @@ export const FAMILY_DISTRIBUTION = {
   },
 }
 
-/**
- * Four-turn task patterns. The sum over both scenarios is
- * `FAMILY_DISTRIBUTION`, and the order is the task order on disk.
- */
 export const PATTERNS = {
   calibration: {
     'standup-scope-change': [
@@ -91,7 +78,6 @@ export const PATTERNS = {
   },
 }
 
-/** English locale pattern. `en` maps to the base locale, `en-GB` to the variant. */
 export const LOCALE_ORDER = ['en', 'en-GB', 'en', 'en-GB', 'en', 'en-GB']
 
 export const SCENARIOS = {

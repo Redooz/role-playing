@@ -5,18 +5,8 @@ import { fileURLToPath } from 'node:url'
 import type { PercentileSummary } from './percentiles.js'
 import type { LatencyMeasurement, LatencySummary, TurnFailure } from './session-latency.js'
 
-/**
- * Report writer for the M1 text latency baseline (D5 / gate M1-G4).
- *
- * Artifacts go under `evals/results/`, which is git-ignored. The report carries
- * the sample count for every axis and the environment it was measured on. It
- * freezes no budget: budgets are set only after measurements exist, and the
- * text proxy is labelled as a proxy because audio does not exist yet.
- */
-
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 
-/** Git-ignored path where the latency report is written. */
 export const DEFAULT_TEXT_LATENCY_REPORT_PATH = join(
   REPO_ROOT,
   'evals',
@@ -25,7 +15,6 @@ export const DEFAULT_TEXT_LATENCY_REPORT_PATH = join(
   'latency.json',
 )
 
-/** Stable directory-safe slug for a probe model id. */
 export function modelSlug(model: string): string {
   return model
     .toLowerCase()
@@ -33,11 +22,6 @@ export function modelSlug(model: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/**
- * Probe path for a comparison model. Each provider/model pair gets its own
- * directory so a new probe never overwrites the previous one or the M1
- * baseline.
- */
 export function probeTextLatencyReportPath(model: string, provider?: string): string {
   const prefix = provider === undefined ? '' : `${provider}-`
   return join(
@@ -127,7 +111,6 @@ export async function writeTextLatencyReport(
   return { report, path: filePath }
 }
 
-/** Human-readable table: no mean-only reporting; every axis carries its n. */
 export function formatLatencyTable(report: TextLatencyReport): string[] {
   const rows: string[][] = [
     ['metric', 'n', 'p50 ms', 'p95 ms', 'p99 ms', 'min', 'max'],

@@ -2,15 +2,6 @@ import { registerHooks } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-/**
- * Node entry for the text session CLI.
- *
- * The repository compiles with `module: nodenext` and `.js` import specifiers,
- * while Node 26 strips types from `.ts` files but does not rewrite `.js` → `.ts`.
- * Registering a resolve hook for direct execution lets `npm run chat` run this
- * file from source, exactly like `tools/eval-harness-cli`.
- */
-
 const entry = process.argv[1]
 const isDirectExecution =
   entry !== undefined && pathToFileURL(resolve(entry)).href === import.meta.url

@@ -1,10 +1,5 @@
 import { defineConfig } from 'vitest/config'
 
-/**
- * Two Vitest projects, per the M0 plan (D1):
- * - `unit`  — fast, runs on every change and in the PR gate.
- * - `bench` — wall-time measurements, never part of the PR gate.
- */
 export default defineConfig({
   test: {
     projects: [

@@ -1,7 +1,5 @@
 import type { AxisVerdict, ComparisonResult, RunResult } from '@rp/eval-harness'
 
-/** Human-readable CLI output. No composite scores and no colour codes. */
-
 export function formatRunResult(result: RunResult): string[] {
   const lines: string[] = [
     `verdict: ${result.verdict.status}`,

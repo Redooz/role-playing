@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build a self-contained annotation bundle from eval run artifacts.
- *
- * Operator-only. Reads runs, traces and annotation-queue items, and writes a
- * directory an annotator can use with no project context.
- *
- * It deliberately excludes automated scores, grades, model identity and the
- * candidate/baseline run name from the annotator bundle. The trace -> run map is
- * written separately for the operator.
- *
- * Example:
- *   node tools/annotation-kit/build-bundle.mjs \
- *     --repo . --out evals/results/annotation-kit-m2 \
- *     --run evals/results/m2-persona-scenarios-lk \
- *     --run evals/results/m2-persona-baseline-lk \
- *     --queue en=<queue-id> --queue fr=<queue-id> \
- *     --axis persona.consistency=<config-id> \
- *     --axis language.quality=<config-id> \
- *     --axis register.fit=<config-id> \
- *     --axis response.clarity=<config-id> \
- *     --axis objective.completion=<config-id>
- */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 

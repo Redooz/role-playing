@@ -9,22 +9,11 @@ import { createDetPersonaLivePolicy, type RoutingContext } from '@rp/routing-pol
 import type { PersonaTurnPolicy } from '@rp/session-core'
 import { routingChoiceFor, type RoutingChoice, type RoutingRequest } from './routing-choice.js'
 
-/**
- * Build the session's routing policy, its header label and its choice (M3d D6).
- *
- * `det-persona` is the deterministic incumbent. `jev-central` wraps it: one
- * central Jev batch per turn, answered by the move contract, with the incumbent
- * owning interjections. A failed model call is never answered by the incumbent;
- * the policy rejects and the driver records the failure. The judge factory runs
- * only for `jev-central`, so a canned or French session never opens a Jev
- * client.
- */
 export interface SessionRoutingOptions {
   readonly requested: RoutingRequest
   readonly provider: 'canned' | 'live'
   readonly lang: 'en' | 'fr'
   readonly personaCount: number
-  /** The configured multi-persona request window, before the Jev adjustment. */
   readonly requestWindowMs: number
   readonly env: Readonly<Record<string, string | undefined>>
   readonly createJudge: (apiKey: string) => JevRoutingJudge
@@ -33,11 +22,8 @@ export interface SessionRoutingOptions {
 
 export interface SessionRouting {
   readonly choice: RoutingChoice
-  /** Shown in the session header, so a reader knows which policy speaks. */
   readonly label: string
-  /** Stderr note when `auto` wanted Jev but the key is missing. */
   readonly note?: string
-  /** The window the driver and arbiter must use for this policy. */
   readonly requestWindowMs: number
   readonly policy: PersonaTurnPolicy<RoutingContext>
 }

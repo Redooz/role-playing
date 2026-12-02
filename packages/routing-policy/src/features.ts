@@ -1,6 +1,5 @@
 import type { RoutingContext, RoutingJudgments, RoutingPersona } from './schemas.js'
 
-/** Lowercase and Unicode-normalise text for deterministic matching. */
 export function normalizeRoutingText(text: string, lang: RoutingContext['lang']): string {
   return text.normalize('NFKC').toLocaleLowerCase(lang)
 }
@@ -9,12 +8,6 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/**
- * Match a whole phrase, not a substring inside another word.
- *
- * `Sam` must match "Sam," and "Sam?" but not "same". Unicode letter/number
- * classes keep accented French words intact.
- */
 export function containsRoutingTerm(
   text: string,
   term: string,
@@ -31,7 +24,6 @@ export function containsRoutingTerm(
   return pattern.test(normalizedText)
 }
 
-/** The committed utterance is guaranteed by `routingContextSchema` to be last. */
 export function lastUserUtterance(context: RoutingContext): string {
   const last = context.transcript.at(-1)
   if (last === undefined || last.speaker.kind !== 'user') {
@@ -40,14 +32,12 @@ export function lastUserUtterance(context: RoutingContext): string {
   return last.text
 }
 
-/** Look up one eligible persona. An unknown id is a programming error. */
 export function personaFor(context: RoutingContext, personaId: string): RoutingPersona {
   const persona = context.personas.find((candidate) => candidate.id === personaId)
   if (persona === undefined) throw new Error(`no eligible persona "${personaId}"`)
   return persona
 }
 
-/** Whether the learner addressed this persona by display name or alias. */
 export function isPersonaAddressed(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -58,7 +48,6 @@ export function isPersonaAddressed(
   )
 }
 
-/** Matched persona objectives that are not already covered by public state. */
 export function uncoveredMatchedObjectives(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -72,7 +61,6 @@ export function uncoveredMatchedObjectives(
   )
 }
 
-/** Deterministic judgments from public, policy-visible state. */
 export function deterministicJudgments(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -92,7 +80,6 @@ export function deterministicJudgments(
   }
 }
 
-/** Objective relevance used only by deterministic ranking. */
 export function objectiveRelevanceFor(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -104,7 +91,6 @@ export function objectiveRelevanceFor(
   return Math.min(1, uncovered.length / persona.objectives.length)
 }
 
-/** Deterministic urgency is a bounded proxy; it never pretends to read emotion. */
 export function urgencyFor(
   context: RoutingContext,
   persona: RoutingPersona,
@@ -114,7 +100,6 @@ export function urgencyFor(
   return uncoveredMatchedObjectives(context, persona, utterance).length > 0 ? 0.6 : 0
 }
 
-/** Index of each persona's most recent transcript turn; never-spoken is absent. */
 export function lastPersonaTurnIndexes(context: RoutingContext): ReadonlyMap<string, number> {
   const indexes = new Map<string, number>()
   for (const [index, turn] of context.transcript.entries()) {

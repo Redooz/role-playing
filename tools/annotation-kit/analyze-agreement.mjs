@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Compare two annotation passes.
- *
- *   node analyze-agreement.mjs --a pass-a/labels --b pass-b/labels \
- *     [--traces pass-a/traces.jsonl] [--json out.json]
- *
- * Reports exact agreement, quadratic weighted kappa (1–5) and Cohen's kappa for
- * the binary mapping (4–5 = yes, 1–3 = no), per axis and per language when a
- * traces.jsonl is supplied. Deterministic; no model call.
- */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 

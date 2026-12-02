@@ -3,23 +3,10 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { evaluateMutationFloor } from './mutation-floor.mjs'
 
-/**
- * Per-package mutation floor (M1 D9 / gate M1-G6).
- *
- * Stryker's own `thresholds.break` is a single global number. The plan requires
- * a floor per package, so this script recomputes each package's score from the
- * JSON report and compares it with the committed baseline. Timed-out mutants
- * count as killed; runtime/compile errors are excluded, as in Stryker's score.
- *
- * Exit 1 on any regression, on an empty report, or on a package missing from
- * the report. The run is on-demand/scheduled, not a PR gate.
- */
-
 const root = fileURLToPath(new URL('..', import.meta.url))
 const reportPath = join(root, 'reports', 'mutation', 'mutation.json')
 const baselinePath = join(root, 'evals', 'baselines', 'm1-mutation.json')
 
-/** Read a JSON artifact, turning a missing/invalid file into a gate message. */
 export async function readJson(path) {
   try {
     return JSON.parse(await readFile(path, 'utf8'))

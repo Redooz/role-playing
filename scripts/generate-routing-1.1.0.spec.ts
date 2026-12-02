@@ -5,16 +5,6 @@ import { goldenEntrySchema, taskEntrySchema } from '@rp/eval-harness'
 import { describe, expect, it } from 'vitest'
 import { buildDataset, DISTRIBUTION, familyMatrix } from './generate-routing-1.1.0.mjs'
 
-/**
- * The committed `1.1.0` tree must equal what the generator produces, and the
- * generator must satisfy the pre-registered shape (M3c P4).
- *
- * `validate:tasks` checks the composition over the whole tree; this spec checks
- * the authoring rules that the composition cannot express: no duplicate surface
- * form, every speak label cites an owner, and every covered-question silence
- * cites the visible answer.
- */
-
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const VERSION = '1.1.0'
 const LANGS = ['en', 'fr'] as const

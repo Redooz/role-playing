@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build a context-free routing annotation bundle from committed task files.
- *
- * Example:
- *   node tools/annotation-kit/routing-bundle.mjs \
- *     --tasks evals/tasks/synthetic-routing/1.0.0 \
- *     --out evals/results/annotation-kit-m3a
- *
- * The bundle contains no labels, split, arm, score or run identity.
- */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -30,7 +20,6 @@ const goldensRoot = resolve(repo, arg('--goldens', 'evals/golden'))
 const rubric = arg('--rubric', 'm3a-routing-rubric-v1')
 const guideline = arg('--guideline', 'm3a-routing-label-v1')
 
-/** The expected class comes from the golden, and stays operator-only. */
 function expectedClassOf(task) {
   const path = join(goldensRoot, task.lang, version, `${task.id}.json`)
   const golden = JSON.parse(readFileSync(path, 'utf8'))

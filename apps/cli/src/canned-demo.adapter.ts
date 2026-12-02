@@ -1,13 +1,5 @@
 import type { TextModelChunk, TextModelPort } from '@rp/session-core'
 
-/**
- * Offline demo model for the CLI's `canned` mode.
- *
- * It is not a substitute for the eval harness's recorded replay and it never
- * pretends to be a persona: the fixed reply says what it is. The mode exists so
- * the CLI, the log and the replay path can be exercised without a provider.
- */
-
 export const CANNED_DEMO_LABEL = 'canned/demo'
 
 const DEFAULT_REPLY =

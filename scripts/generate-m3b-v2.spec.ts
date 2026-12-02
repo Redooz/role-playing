@@ -7,16 +7,6 @@ import { describe, expect, it } from 'vitest'
 import { buildDataset, composition, familyMatrix } from './generate-m3b-v2.mjs'
 import { DISTRIBUTION, FAMILY_DISTRIBUTION, VERSION } from './m3b-v2-content.mjs'
 
-/**
- * The committed `m3b-v2` tree must equal what the generator produces, and the
- * generator must satisfy the pre-registered shape (M3c P5).
- *
- * `validate:tasks` checks the composition over the whole tree; this spec adds
- * the authoring rules the composition cannot express: no duplicate learner
- * utterance, every speak label cites a real scenario field, and every named
- * non-owner is the distractor rather than the accepted persona.
- */
-
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['en', 'fr'] as const
 const SPLITS = ['calibration', 'holdout'] as const

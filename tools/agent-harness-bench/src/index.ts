@@ -1,11 +1,3 @@
-/**
- * Reusable measurement core for the latency harness.
- *
- * Wall-clock timing is legitimate here because this is a benchmark, not engine
- * code; the simulated-time rule applies to session replay. M0 records harness
- * overhead only (fake-clock dispatch, event serialization, transcript append) and
- * freezes no latency budget.
- */
 export {
   percentile,
   quantileOfSorted,

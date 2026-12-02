@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Compare two independent routing-label passes. Deterministic; no model calls.
- *
- * Example:
- *   node tools/annotation-kit/routing-analyze-agreement.mjs \
- *     --a /path/to/pass-a/labels --b /path/to/pass-b/labels
- *
- * Pass `--classes <operator-manifest.json>` to add per-class agreement and the
- * two directional silence/speaker disagreement counts. The manifest is the one
- * `routing-bundle.mjs` writes next to the bundle; keep it away from annotators.
- */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {

@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build a context-free speaker annotation bundle from committed session tasks.
- *
- * Example:
- *   node tools/annotation-kit/speaker-bundle.mjs \
- *     --tasks evals/tasks/synthetic-multi-persona-session/m3b-v2 \
- *     --out /tmp/m3c-p5-bundle \
- *     --guideline m3b-speaker-label-guideline-v2
- *
- * The bundle has one case per learner turn. It contains no split, task id,
- * authored label, score, arm or run identity. The real task, turn and expected
- * class go to the operator-only manifest next to it.
- */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'

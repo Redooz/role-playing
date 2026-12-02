@@ -3,20 +3,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/**
- * Export a static annotation sheet from accepted eval runs.
- *
- * This is a labelling aid, not a viewer or dashboard: it renders one section per
- * trial with the dialogue and blank 1–5 axis fields. The output belongs under
- * `evals/results/`, which is git-ignored.
- *
- * Usage:
- *   npm run label:export -- --lang en \
- *     --run evals/results/m2-persona-scenarios-lk \
- *     --run evals/results/m2-persona-baseline-lk \
- *     --out evals/results/labeling/m2-gemma-label-set-en-v1.md
- */
-
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const AXES = [
   'persona.consistency',
