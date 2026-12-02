@@ -17,7 +17,7 @@
     "annotationGuideline": "m2-annotation-guideline-v1"
   },
   "content": {
-    "scenarioBrief": "An engineer clarifies an ambiguous API-contract task with a peer in standup with an initially vague and hesitant B2 learner.",
+    "scenarioBrief": "A teammate clarifies unclear acceptance criteria on payment-retry ticket PAY-214 with a peer after daily stand-up (vague-hesitant-b2 simulated learner).",
     "turns": []
   },
   "session": {

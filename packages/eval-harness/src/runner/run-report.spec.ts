@@ -831,7 +831,33 @@ describe('V1 invariants and computeAxisPassMetrics', () => {
     expect(axisPass?.['closure.naturalness']?.passK).toBe(0)
 
     const unmatched = computeAxisPassMetrics([trial({ round: 9 })], details, 1)
-    expect(unmatched?.['opening.scenario_fit']).toMatchObject({ k: 1, pass1: 1, passK: 1 })
-    expect(unmatched?.['closure.naturalness']).toMatchObject({ k: 1, pass1: 1, passK: 1 })
+    expect(unmatched?.['opening.scenario_fit']).toMatchObject({ k: 1, pass1: 0, tasks: [] })
+    expect(unmatched?.['closure.naturalness']).toMatchObject({ k: 1, pass1: 0, tasks: [] })
+
+    // Subset-only axis (e.g. locale.fit on en-GB only): ungraded base-locale trials (even failed ones)
+    // must not inflate or deflate pass^1/pass^k, while failed rounds of the graded task group still count.
+    const subsetTrials = [
+      trial({ round: 0, taskId: 'en-gb-task', ok: true }),
+      trial({ round: 1, taskId: 'en-gb-task', ok: false }),
+      trial({ round: 0, taskId: 'en-base-task', ok: true }),
+      trial({ round: 1, taskId: 'en-base-task', ok: true }),
+      trial({ round: 2, taskId: 'en-base-task', ok: false }),
+    ]
+    const subsetDetails: SemanticGrade[] = [
+      grade({
+        trialId: '0:en:en-gb-task',
+        axis: 'locale',
+        metric: 'locale.fit',
+        probability: 0.9,
+        threshold: 0.5,
+      }),
+    ]
+    const subsetPass = computeAxisPassMetrics(subsetTrials, subsetDetails, 2)
+    expect(subsetPass?.['locale.fit']).toMatchObject({
+      k: 2,
+      pass1: 0.5,
+      passK: 0,
+      tasks: [{ lang: 'en', taskId: 'en-gb-task', trials: 2, successes: 1, pass1: 0.5, passK: 0 }],
+    })
   })
 })

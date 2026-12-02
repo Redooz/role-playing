@@ -335,4 +335,25 @@ describe('CompletionProvider → TextModelPort adapter', () => {
     expect(emitted.some((event) => event.type === 'persona.response.committed')).toBe(false)
     expect(guardTurnEvents(emitted).ok).toBe(true)
   })
+
+  it('forwards completeOptions.signal into the underlying provider complete call', async () => {
+    let seenSignal: AbortSignal | undefined
+    const provider: CompletionProvider = {
+      kind: 'live',
+      label: 'signal-capture',
+      async *complete(_req, opts) {
+        seenSignal = opts?.signal
+        yield { text: 'ok', done: true }
+      },
+    }
+    const model = createCompletionProviderTextModel({ provider })
+    const ac = new AbortController()
+    for await (const chunk of model.complete(
+      { messages: [{ role: 'user', content: 'hi' }] },
+      { signal: ac.signal },
+    )) {
+      void chunk
+    }
+    expect(seenSignal).toBe(ac.signal)
+  })
 })

@@ -73,6 +73,7 @@ export async function runCommand(
   }
 
   const env = deps.env ?? process.env
+  const jevCacheDir = deps.jevCacheDir ?? join(repoRoot, 'evals', '.cache')
   const providerFactory =
     deps.providerFactory ??
     (manifest.provider.mode === 'live'
@@ -99,9 +100,9 @@ export async function runCommand(
   const grader =
     deps.grader ??
     (manifest.grader.id === M2_JEV_GRADER_ID
-      ? createJevAxisGrader({ client: createOpenRouterJevClient(env) })
+      ? createJevAxisGrader({ client: createOpenRouterJevClient(env, jevCacheDir) })
       : manifest.grader.id === V1_JEV_GRADER_ID
-        ? createV1NaturalnessGrader({ client: createOpenRouterJevClient(env) })
+        ? createV1NaturalnessGrader({ client: createOpenRouterJevClient(env, jevCacheDir) })
         : manifest.grader.id === TURN_TAKING_GRADER_ID
           ? createTurnTakingGrader()
           : undefined)
@@ -161,12 +162,12 @@ export function runExitCode(
 }
 
 /** OpenRouter-backed Jev client pinned to `typesafe/jev-1.14`. */
-function createOpenRouterJevClient(env: NodeJS.ProcessEnv) {
+function createOpenRouterJevClient(env: NodeJS.ProcessEnv, cacheDir: string) {
   const apiKey = env['OPENROUTER_API_KEY']
   if (apiKey === undefined || apiKey.trim() === '') {
     throw new HarnessConfigError(
       'a Jev-graded run requires OPENROUTER_API_KEY (set it in .env or the environment)',
     )
   }
-  return createJevClient({ apiKey })
+  return createJevClient({ apiKey, cacheDir })
 }

@@ -21,6 +21,8 @@ export interface CliIo {
 export interface CliDeps {
   /** Override the repository root (tests). */
   repoRoot?: string
+  /** Override the Jev disk cache directory (tests). */
+  jevCacheDir?: string
   /** Override wall-clock metadata (tests). */
   wallClock?: () => number
   /** Override the code SHA stamp (tests). */

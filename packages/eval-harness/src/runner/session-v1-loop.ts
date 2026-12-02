@@ -33,9 +33,12 @@ import {
 
 export interface SessionWaitState {
   isClosedNaturally(): boolean
+  hasCancelledResponse(): boolean
   markTurnSettled(): void
+  markResponseCancelled(): void
   markDirectorOutcome(): void
   markClosedNaturally(): void
+  markAborted(): void
   markConsumerDone(): void
   waitForSettledTurns(target: number): Promise<void>
   waitForDirectorOutcomes(target: number): Promise<void>
@@ -44,6 +47,8 @@ export interface SessionWaitState {
 /** Track turn settlement, async Director outcomes, and natural/consumer shutdown signals. */
 export function createSessionWaitState(): SessionWaitState {
   let closedNaturally = false
+  let responseCancelled = false
+  let aborted = false
   let settledTurns = 0
   let directorOutcomes = 0
   let consumerDone = false
@@ -62,9 +67,16 @@ export function createSessionWaitState(): SessionWaitState {
 
   return {
     isClosedNaturally: () => closedNaturally,
+    hasCancelledResponse: () => responseCancelled,
     markTurnSettled: () => {
       settledTurns += 1
       wakeTurns()
+    },
+    markResponseCancelled: () => {
+      responseCancelled = true
+      settledTurns += 1
+      wakeTurns()
+      wakeDirector()
     },
     markDirectorOutcome: () => {
       directorOutcomes += 1
@@ -75,20 +87,31 @@ export function createSessionWaitState(): SessionWaitState {
       wakeTurns()
       wakeDirector()
     },
+    markAborted: () => {
+      aborted = true
+      wakeTurns()
+      wakeDirector()
+    },
     markConsumerDone: () => {
       consumerDone = true
       wakeTurns()
       wakeDirector()
     },
     waitForSettledTurns: async (target: number): Promise<void> => {
-      while (settledTurns < target && !consumerDone) {
+      while (settledTurns < target && !consumerDone && !aborted) {
         await new Promise<void>((resolve) => {
           notifyTurnSettled = resolve
         })
       }
     },
     waitForDirectorOutcomes: async (target: number): Promise<void> => {
-      while (directorOutcomes < target && !closedNaturally && !consumerDone) {
+      while (
+        directorOutcomes < target &&
+        !closedNaturally &&
+        !responseCancelled &&
+        !consumerDone &&
+        !aborted
+      ) {
         await new Promise<void>((resolve) => {
           notifyDirectorSettled = resolve
         })
@@ -126,6 +149,7 @@ export async function consumeSessionEvents(
   onRecord: (event: SessionEvent) => void,
   learnerHistory: SimulatedTurnMessage[],
   waitState: SessionWaitState,
+  onResponseCancelled?: () => void,
 ): Promise<void> {
   try {
     for await (const event of events) {
@@ -136,7 +160,8 @@ export async function consumeSessionEvents(
         learnerHistory.push({ role: 'assistant', content: event.payload.text })
         waitState.markTurnSettled()
       } else if (event.type === 'persona.response.cancelled') {
-        waitState.markTurnSettled()
+        waitState.markResponseCancelled()
+        onResponseCancelled?.()
       } else if (event.type === 'director.decision' || event.type === 'director.fallback') {
         waitState.markDirectorOutcome()
       }
@@ -174,13 +199,16 @@ export interface RunScriptedTurnLoopOptions {
   readonly shadowRecords: ShadowRecord[]
   readonly signal: AbortSignal | undefined
   readonly isClosedNaturally: () => boolean
+  readonly hasCancelledResponse?: () => boolean
 }
 
-/** Run scripted learner turns until exhausted or closed, collecting optional shadow arms. */
+/** Run scripted learner turns until exhausted, closed, or cancelled, collecting optional shadow arms. */
 export async function runScriptedTurnLoop(options: RunScriptedTurnLoopOptions): Promise<number> {
+  const hasCancelledResponse = options.hasCancelledResponse ?? (() => false)
   let committedLearnerTurns = 0
   for (const turn of options.task.session!.scriptedUserTurns ?? []) {
     if (options.signal?.aborted) throw new Error('session run was aborted')
+    if (hasCancelledResponse()) break
     const sent = await sendScriptedTurnSafely(options.driver, turn, options.isClosedNaturally)
     if (!sent) break
     committedLearnerTurns += 1
@@ -206,6 +234,7 @@ export async function runScriptedTurnLoop(options: RunScriptedTurnLoopOptions): 
       )
       options.shadowRecords.push(...shadowRun.records)
     }
+    if (hasCancelledResponse()) break
   }
   return committedLearnerTurns
 }
@@ -213,6 +242,7 @@ export async function runScriptedTurnLoop(options: RunScriptedTurnLoopOptions): 
 /** Settle any in-flight post-loop async Director outcome within its bounded grace window. */
 export async function drainPostLoopDirector(options: {
   readonly closedNaturally: boolean
+  readonly hasCancelledResponse?: boolean
   readonly hasDirector: boolean
   readonly committedLearnerTurns: number
   readonly completedPromise: Promise<void> | undefined
@@ -222,13 +252,14 @@ export async function drainPostLoopDirector(options: {
 }): Promise<void> {
   if (
     options.closedNaturally ||
+    options.hasCancelledResponse === true ||
     !options.hasDirector ||
     options.committedLearnerTurns <= 0 ||
     options.completedPromise === undefined
   ) {
     return
   }
-  const settleMs = Math.min((options.deadlineMs ?? 2000) + 150, 2500)
+  const settleMs = (options.deadlineMs ?? 2000) + 150
   await waitForPostLoopDirector(
     settleMs,
     options.completedPromise,
@@ -286,12 +317,14 @@ export interface RunSimulatedTurnLoopOptions {
   }
   readonly learnerHistory: readonly SimulatedTurnMessage[]
   readonly isClosedNaturally: () => boolean
+  readonly hasCancelledResponse?: () => boolean
   readonly waitForSettledTurns: (target: number) => Promise<void>
 }
 
-/** Run simulated learner turns until natural closure or `maxTurns`, returning committed turns. */
+/** Run simulated learner turns until natural closure, cancellation, or `maxTurns`, returning committed turns. */
 export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions): Promise<number> {
   const { task, promptMeta, outerSignal, driver, isClosedNaturally, waitForSettledTurns } = options
+  const hasCancelledResponse = options.hasCancelledResponse ?? (() => false)
   const simulated = task.session!.simulatedUser!
   const scenario = scenarioById(task.session!.scenarioId)
   const persona = personaById(promptMeta.personaId)
@@ -305,7 +338,8 @@ export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions)
     locale: promptMeta.locale,
     personaDisplayName: personaCopy.displayName,
     personaRole: persona.role,
-    seed: options.trialSeed ?? simulated.seed,
+    seed:
+      options.trialSeed === undefined ? simulated.seed : (options.trialSeed ^ simulated.seed) >>> 0,
     signal: options.learnerAbortSignal,
   })
 
@@ -313,7 +347,7 @@ export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions)
   let committedLearnerTurns = 0
   for (let turn = 0; turn < simulated.maxTurns; turn += 1) {
     if (isOuterAborted()) throw new Error('session run was aborted')
-    if (isClosedNaturally()) break
+    if (isClosedNaturally() || hasCancelledResponse()) break
 
     const turnResult = await Promise.race([
       learner.next(options.learnerHistory, turn).then(
@@ -326,12 +360,12 @@ export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions)
     ])
     if (turnResult.kind === 'closed') break
     if (turnResult.kind === 'error') {
-      if (isClosedNaturally() && !isOuterAborted()) break
+      if ((isClosedNaturally() || hasCancelledResponse()) && !isOuterAborted()) break
       throw turnResult.error
     }
 
     if (isOuterAborted()) throw new Error('session run was aborted')
-    if (isClosedNaturally()) break
+    if (isClosedNaturally() || hasCancelledResponse()) break
 
     try {
       await driver.send(turnResult.utterance)
@@ -341,6 +375,8 @@ export async function runSimulatedTurnLoop(options: RunSimulatedTurnLoopOptions)
     }
     committedLearnerTurns += 1
     await waitForSettledTurns(committedLearnerTurns + 1)
+    if (isOuterAborted()) throw new Error('session run was aborted')
+    if (hasCancelledResponse()) break
   }
 
   return committedLearnerTurns

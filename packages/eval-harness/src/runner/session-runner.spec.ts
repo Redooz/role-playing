@@ -954,6 +954,79 @@ describe('simulated-user session loop with async Director', () => {
       }),
     ).rejects.toThrow()
 
+    // Outer abort while a persona reply is pending interrupts the driver and settles promptly.
+    const personaAbortController = new AbortController()
+    let personaAborted = false
+    await expect(
+      runSessionTask({
+        runId: 'v1-persona-abort',
+        executionId: 'exec-persona-abort',
+        task: simulatedTask(3),
+        clock: new FakeClock(0),
+        provider: {
+          kind: 'live',
+          label: 'hanging-persona',
+          async *complete(_req, opts) {
+            setTimeout(() => personaAbortController.abort(), 5)
+            await new Promise<void>((_resolve, reject) => {
+              opts?.signal?.addEventListener(
+                'abort',
+                () => {
+                  personaAborted = true
+                  reject(new Error('persona interrupted'))
+                },
+                { once: true },
+              )
+            })
+            yield { text: 'never', done: true }
+          },
+        },
+        simulatedUserProvider: textProvider('unreachable'),
+        wallNow: () => 0,
+        currentDate: DATE,
+        signal: personaAbortController.signal,
+      }),
+    ).rejects.toThrow()
+    expect(personaAborted).toBe(true)
+
+    // persona.response.cancelled stops runSimulatedTurnLoop immediately with 0 subsequent learner calls.
+    let failPersonaCall = 0
+    let learnerCallsAfterGreetingFail = 0
+    await expect(
+      runSessionTask({
+        runId: 'v1-cancel-fast-fail',
+        executionId: 'exec-cancel-fast',
+        task: simulatedTask(5),
+        clock: new FakeClock(0),
+        provider: {
+          kind: 'live',
+          label: 'failing-persona',
+          async *complete() {
+            failPersonaCall += 1
+            if (failPersonaCall === 1) {
+              yield { text: 'How is the report going?', done: true }
+              return
+            }
+            throw new Error('upstream 503')
+          },
+        },
+        simulatedUserProvider: {
+          kind: 'live',
+          label: 'counting-learner',
+          async *complete() {
+            learnerCallsAfterGreetingFail += 1
+            yield { text: 'Can I send headline numbers Friday?', done: true }
+          },
+        },
+        director: directorWiring(async () => {
+          throw new Error('director should not drain after response cancellation')
+        }, 1_000),
+        wallNow: () => 0,
+        currentDate: DATE,
+      }),
+    ).rejects.toThrow('ended a turn with "provider_failure"')
+    expect(learnerCallsAfterGreetingFail).toBe(1)
+
     const multiResult = await run(multiPersonaTask(), textProvider('Noted.'))
     expect('v1Diagnostics' in multiResult).toBe(false)
   })

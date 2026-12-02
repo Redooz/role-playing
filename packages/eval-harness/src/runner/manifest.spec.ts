@@ -1359,7 +1359,36 @@ describe('manifest version and cross-field refinements', () => {
       model: 'anthropic/claude-haiku-5.5',
       paceMs: 200,
     }
+    validDiagnostic['prompt'] = {
+      currentDate: '2026-11-30',
+      parameters: { reasoningEffort: 'none' },
+    }
     expect(validateManifest(validDiagnostic).ok).toBe(true)
+
+    const livekitDirectorWithoutAllowLive = loadExample()
+    livekitDirectorWithoutAllowLive['director'] = {
+      mode: 'livekit',
+      model: 'google/gemma-4-31b-it',
+    }
+    expect(
+      customIssue(runManifestSchema, livekitDirectorWithoutAllowLive, 'director.mode'),
+    ).toEqual({
+      code: 'custom',
+      path: 'director.mode',
+      message: 'livekit director requires provider.allowLive: true (explicit manifest opt-in)',
+    })
+
+    const livekitDirectorWithAllowLive = loadExample()
+    livekitDirectorWithAllowLive['provider'] = {
+      mode: 'live',
+      label: 'livekit/google/gemma-4-31b-it',
+      allowLive: true,
+    }
+    livekitDirectorWithAllowLive['director'] = {
+      mode: 'livekit',
+      model: 'google/gemma-4-31b-it',
+    }
+    expect(validateManifest(livekitDirectorWithAllowLive).ok).toBe(true)
   })
 })
 
